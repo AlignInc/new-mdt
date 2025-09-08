@@ -1,0 +1,5 @@
+{
+  "name": "术前多学科讨论（MDT）系统",
+  "description": "一个由AI驱动的术前多学科讨论系统，用于生成和质控讨论记录。",
+  "requestFramePermissions": []
+}

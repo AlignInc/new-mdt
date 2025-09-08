@@ -1,0 +1,11 @@
+/* Base layout fixes to ensure full-height app and single scroll area */
+html, body, #root {
+  height: 100%;
+}
+body {
+  margin: 0;
+  overflow: hidden; /* prevent window-level scrollbar; inner panes handle scroll */
+}
+#root > div {
+  height: 100%;
+}
