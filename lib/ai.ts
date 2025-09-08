@@ -2,8 +2,10 @@ import { PreopInputs, DifficultCaseInputs, DiscussionMessage } from '../discussi
 import { ComplexQCResult, Attendee, Role } from '../types';
 
 const API_KEY = process.env.API_KEY || process.env.OPENROUTER_API_KEY;
+// 在浏览器环境中缺少密钥时，不应在模块加载阶段直接抛错导致整站白屏。
+// 统一在实际调用远端接口前再报错，由页面捕获并提示。
 if (!API_KEY) {
-  throw new Error("API_KEY environment variable not set");
+  try { console.warn('API key not set. Online AI features will be disabled until configured.'); } catch {}
 }
 
 const OPENROUTER_MODEL = (process.env as any).OPENROUTER_MODEL || 'x-ai/grok-code-fast-1';
@@ -26,6 +28,10 @@ async function openrouterChat(messages: ChatMessage[], stream = false): Promise<
     stream,
     temperature: 0.2,
   });
+
+  if (!API_KEY) {
+    throw new Error('Missing API key. Please configure OPENROUTER_API_KEY (or API_KEY) in your deployment environment.');
+  }
 
   const resp = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
     method: 'POST',
