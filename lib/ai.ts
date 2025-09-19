@@ -11,7 +11,6 @@ if (!API_KEY) {
 const OPENROUTER_MODEL = (process.env as any).OPENROUTER_MODEL || 'openai/gpt-5';
 const OPENROUTER_FALLBACK_MODEL = (process.env as any).OPENROUTER_FALLBACK_MODEL || 'openai/gpt-4.1-mini';
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
-const OPENROUTER_PROXY_URL = (process.env as any).OPENROUTER_PROXY_URL || '';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -165,29 +164,17 @@ async function openrouterChat(
 ): Promise<Response> {
   const { stream = false, extra = {}, model } = options;
   const isBrowser = typeof window !== 'undefined';
-  const endpoint = isBrowser
-    ? (OPENROUTER_PROXY_URL || '/.netlify/functions/openrouter-proxy')
-    : `${OPENROUTER_BASE}/chat/completions`;
+  const endpoint = `${OPENROUTER_BASE}/chat/completions`;
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   };
   if (!isBrowser) {
     headers['Authorization'] = `Bearer ${API_KEY}`;
-  }
-  const configuredTitle = (process.env as any).OPENROUTER_APP_TITLE;
-  if (!isBrowser) {
-    headers['X-Title'] = sanitizeHeaderValue(configuredTitle, DEFAULT_OPENROUTER_TITLE);
-  }
-
-  let referer = (process.env as any).OPENROUTER_REFERER;
-  try {
-    if (isBrowser && window.location?.origin) {
-      referer = window.location.origin;
-    }
-  } catch {}
-  if (!isBrowser) {
-    headers['X-Referer'] = sanitizeHeaderValue(referer, DEFAULT_OPENROUTER_REFERER);
+    headers['X-Title'] = sanitizeHeaderValue((process.env as any).OPENROUTER_APP_TITLE, DEFAULT_OPENROUTER_TITLE);
+    headers['X-Referer'] = sanitizeHeaderValue((process.env as any).OPENROUTER_REFERER, DEFAULT_OPENROUTER_REFERER);
+  } else if (API_KEY) {
+    headers['Authorization'] = `Bearer ${API_KEY}`;
   }
 
   const body = JSON.stringify({
@@ -200,7 +187,7 @@ async function openrouterChat(
     ...extra,
   });
 
-  if (!isBrowser && !API_KEY) {
+  if (!API_KEY) {
     throw new Error('Missing API key. Please configure OPENROUTER_API_KEY (or API_KEY) in your deployment environment.');
   }
 
