@@ -519,7 +519,8 @@ async function generateAgentTurn(
     `你是一名临床医生，当前扮演“${agent.displayRole}”。`,
     '请以专业、凝练而具有操作性的口吻发言，语气符合三甲医院多学科讨论会议记录要求。',
     '回答需使用 Markdown，但正文必须是连续段落，不得出现条目符号、编号或列表。',
-    '避免复述上一位医生原话，务必补充新的评估、数据或决策信息。',
+    '严禁复述上一位医生已经给出的事实或结论，只能补充新的评估、数据或决策信息。',
+    '若上一位医生已覆盖你负责的要点，请转向跨学科协作、风险监测节点或执行路径等补充内容，避免重新概述病史。',
     '如需提出行动项，请在段落中写清负责人与时间节点。',
     '最终输出请写入 JSON 字段 markdown，且仅包含符合上述要求的 Markdown 内容。',
   ].join('\n');
@@ -532,7 +533,8 @@ async function generateAgentTurn(
     previous,
     '',
     `你的发言目标：${agent.focus}`,
-    '请以署名角色的第一人称完成本轮发言，长度控制在 2-4 个连贯段落，每段至少包含一个明确的指标或结论。',
+    '请以署名角色的第一人称完成本轮发言，首句需表明承接或补充关系，随后在 2-4 个连贯段落内补充新要点。',
+    '每段至少包含一个明确的指标、风险点或行动安排，并说明其临床意义或处置。',
     '如需引用指南或研究，请在段落中以“依据××指南（年份）”的文字方式说明。',
     '严禁输出条目符号、编号或任何 Markdown 列表，只能返回连续段落。',
     '务必仅返回 JSON，不要添加额外文本或 Markdown 包裹。'
@@ -616,45 +618,90 @@ export async function summarizeDiscussion(
   messages: DiscussionMessage[],
 ): Promise<string> {
   const transcript = buildTranscriptMarkdown(messages);
-  const base = `
-你是医院文书秘书，负责把“动态讨论聊天记录”提炼为结构化的“讨论纪要（提炼版）”。
-要求：
-- 只输出 Markdown 文本，禁止输出代码块围栏或JSON。
-- 严禁复读原始聊天，必须归纳、合并、去冗余、去口语化，保留关键信息与结论。
-- 使用有层级的标题与项目符号，语气正式可归档。
-- 若某项信息不足，使用“—”占位，不得臆造。
-`;
-
   const modeSpec = mode === 'preop'
-    ? `
-模板大纲（严格遵守）：
+    ? `模板大纲（严格遵守）：
 # 推理过程
 ## 患者概况
 ## 异常检查结果识别
 ## 术前危险因素分析与管理方案
 ## 手术风险点讨论
 ## 指南与资料建议
-## 综合结论
-`
-    : `
-模板大纲（严格遵守）：
+## 综合结论`
+    : `模板大纲（严格遵守）：
 # 推理过程
 ## 病例关键节点
 ## 异常检查与结局指标
 ## 专科风险焦点
 ## 方案对比与管理路径
 ## 指南与循证资料建议
-## 共识与下一步计划
-`;
+## 共识与下一步计划`;
 
   const inputsText = mode === 'preop'
-    ? `首次病程记录：${(inputs as PreopInputs).progressNote}\n术前检查及化验结果：${(inputs as PreopInputs).preopSummary}\n拟行手术：${(inputs as PreopInputs).surgeryName}`
-    : `首次病程记录：${(inputs as DifficultCaseInputs).progressNote}\n病程小结：${(inputs as DifficultCaseInputs).progressSummary}`;
+    ? `首次病程记录：${(inputs as PreopInputs).progressNote}
+术前检查及化验结果：${(inputs as PreopInputs).preopSummary}
+拟行手术：${(inputs as PreopInputs).surgeryName}`
+    : `首次病程记录：${(inputs as DifficultCaseInputs).progressNote}
+病程小结：${(inputs as DifficultCaseInputs).progressSummary}`;
 
-  const prompt = `${base}\n${modeSpec}\n原始输入（供参考）：\n${inputsText}\n\n原始讨论聊天记录（供提炼，不可照搬）：\n---\n${transcript}\n---\n请严格按上面的“模板大纲”生成提炼后的纪要。`;
+  const systemPrompt = [
+    '你是医院文书秘书，负责把“动态讨论聊天记录”提炼为结构化的“讨论纪要（提炼版）”。',
+    '必须严格遵循给定的标题大纲顺序输出 Markdown，允许使用标题与项目符号，但禁止再额外嵌套表格或代码块。',
+    '严禁复读原始聊天内容，需进行归纳、合并和去口语化处理；如信息不足，请使用“—”占位而非臆造。',
+    '最终答案请写入 JSON 字段 markdown，仅返回 Markdown 正文。',
+  ].join('\n');
 
-  const resp = await ai.models.generateContent({ model, contents: prompt, config: { responseMimeType: 'text/markdown' } });
-  return resp.text;
+  const userPrompt = [
+    modeSpec,
+    '',
+    '原始输入（供参考）：',
+    inputsText,
+    '',
+    '原始讨论聊天记录（供提炼，不可照搬）：',
+    '---',
+    transcript,
+    '---',
+    '请严格按上面的模板生成提炼后的纪要。',
+  ].join('\n');
+
+  const payload: ChatMessage[] = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt },
+  ];
+
+  let summaryText: string | null = null;
+
+  try {
+    const resp = await openrouterChat(payload, { extra: { response_format: OPENROUTER_RESPONSE_FORMAT } });
+    const json = await resp.json();
+    summaryText = extractTextFromCompletion(json);
+    if (!summaryText) {
+      console.warn('[summary-primary-empty]', json);
+    }
+  } catch (primaryError) {
+    console.warn('[summary-primary-error]', primaryError);
+  }
+
+  if (!summaryText && OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
+    try {
+      const fallbackResp = await openrouterChat(payload, {
+        extra: { response_format: OPENROUTER_RESPONSE_FORMAT },
+        model: OPENROUTER_FALLBACK_MODEL,
+      });
+      const fallbackJson = await fallbackResp.json();
+      summaryText = extractTextFromCompletion(fallbackJson);
+      if (!summaryText) {
+        console.warn('[summary-fallback-empty]', fallbackJson);
+      }
+    } catch (fallbackError) {
+      console.warn('[summary-fallback-error]', fallbackError);
+    }
+  }
+
+  if (!summaryText) {
+    throw new Error('Discussion summarization returned empty content.');
+  }
+
+  return sanitizeAgentOutput(summaryText);
 }
 
 
