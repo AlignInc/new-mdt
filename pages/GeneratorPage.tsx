@@ -20,7 +20,7 @@ import { MOCK_PREOP_FINAL_MD, MOCK_MDT_FINAL_MD } from '../mockFinalDocs';
 
 // --- Type Definitions ---
 type TemplateType = 'preop' | 'difficult_case';
-type GenerationStep = 'idle' | 'discussing' | 'editing' | 'finalizing' | 'qc_running' | 'qc_review' | 'finished';
+type GenerationStep = 'idle' | 'discussing' | 'editing' | 'finalizing' | 'finished';
 
 interface PageProps {
     mode: TemplateType;
@@ -59,10 +59,10 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const computeDelay = (text: string) => {
         const n = (text || '').length;
         // Base + length factor, clamped to a sensible range
-        const base = 300; // ms
-        const perChar = 18; // ms per char
-        const maxExtra = 2200; // cap to avoid being too slow
-        const jitter = Math.random() * 180;
+        const base = 120; // ms
+        const perChar = 8; // ms per char
+        const maxExtra = 1200; // cap to avoid being too slow
+        const jitter = Math.random() * 90;
         const extra = Math.min(maxExtra, n * perChar);
         return base + extra + jitter;
     };
@@ -188,9 +188,10 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         setIsLoading(true);
         setGenerationStep('discussing');
 
+        let finalMessages: DiscussionMessage[] = [];
         try {
             const stream = generateDiscussionStream(mode, inputs);
-            
+
             const processStream = async () => {
                 let messages: DiscussionMessage[] = [];
                 for await (const message of stream) {
@@ -205,10 +206,11 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                         await new Promise(r => setTimeout(r, 60));
                     }
                 }
+                finalMessages = messages;
                 return messages; // Return all messages for the final text conversion
             };
 
-            const finalMessages = await processStream();
+            await processStream();
 
             if (finalMessages.length === 0) {
               throw new Error("AI did not return any discussion messages.");
@@ -228,7 +230,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             console.error(e);
             // 在线生成失败：不切到演示 Mock，直接用本地模板生成正式草稿，避免出现聊天流水账或无关示例
             try {
-                const summaryLocal = localSummarize(mode, inputs, '');
+                const summaryLocal = localSummarize(mode, inputs, finalMessages);
                 setEditedDiscussion(summaryLocal);
                 setGenerationStep('editing');
                 setError(null);
@@ -243,14 +245,162 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         }
     };
 
-    // 本地提炼：无网络时用输入+占位生成一个结构化纪要，避免流水账
-    const localSummarize = (mode: TemplateType, inputsLocal: Partial<PreopInputs & DifficultCaseInputs>, transcript: string) => {
+    const stripMarkdown = (text: string): string => {
+        return (text || '')
+            .replace(/\*\*(.*?)\*\*/g, '$1')
+            .replace(/__(.*?)__/g, '$1')
+            .replace(/`{1,3}([^`]+)`{1,3}/g, '$1')
+            .replace(/\[(.*?)\]\((.*?)\)/g, '$1')
+            .replace(/<[^>]+>/g, '')
+            .replace(/^#+\s*/gm, '')
+            .trim();
+    };
+
+    const splitSentences = (text: string): string[] => {
+        if (!text) return [];
+        const normalized = text.replace(/\r/g, '').replace(/\n{2,}/g, '\n').trim();
+        const primary = normalized
+            .split(/(?<=[。！？.!?])/)
+            .map(s => s.trim())
+            .filter(Boolean);
+        if (primary.length) return primary;
+        return normalized
+            .split(/\n|；|,/)
+            .map(s => s.trim())
+            .filter(Boolean);
+    };
+
+    const dedupeSentences = (items: string[]): string[] => {
+        const seen = new Set<string>();
+        const results: string[] = [];
+        for (const item of items) {
+            const trimmed = item.trim();
+            if (!trimmed) continue;
+            if (seen.has(trimmed)) continue;
+            seen.add(trimmed);
+            results.push(trimmed.length > 160 ? `${trimmed.slice(0, 160)}…` : trimmed);
+        }
+        return results;
+    };
+
+    const pickFromMessages = (
+        messagesLocal: DiscussionMessage[],
+        roleKeywords: string[],
+        keywordFilters: string[],
+        limit: number,
+    ): string[] => {
+        if (!messagesLocal.length) return [];
+        const normalized = messagesLocal.map(m => ({ role: m.role, text: stripMarkdown(m.content) }));
+        const targetMessages = roleKeywords.length
+            ? normalized.filter(m => roleKeywords.some(keyword => m.role.includes(keyword)))
+            : normalized;
+        const pool = dedupeSentences(targetMessages.flatMap(m => splitSentences(m.text)));
+        const matched = keywordFilters.length
+            ? pool.filter(sentence => keywordFilters.some(k => sentence.includes(k)))
+            : pool;
+        const results = matched.slice(0, limit);
+        if (results.length >= limit) return results;
+        for (const sentence of pool) {
+            if (results.length >= limit) break;
+            if (results.includes(sentence)) continue;
+            results.push(sentence);
+        }
+        return results;
+    };
+
+    const findLastByRole = (messagesLocal: DiscussionMessage[], keyword: string): string => {
+        for (let i = messagesLocal.length - 1; i >= 0; i -= 1) {
+            if (messagesLocal[i].role.includes(keyword)) {
+                const text = stripMarkdown(messagesLocal[i].content);
+                const sentences = splitSentences(text);
+                if (sentences.length) {
+                    return sentences[0];
+                }
+                return text.slice(0, 160);
+            }
+        }
+        return '';
+    };
+
+    const formatList = (items: string[]): string => {
+        return items.length ? items.map(item => `- ${item}`).join('\n') : '- —';
+    };
+
+    const localSummarize = (
+        mode: TemplateType,
+        inputsLocal: Partial<PreopInputs & DifficultCaseInputs>,
+        messagesLocal: DiscussionMessage[] = [],
+    ) => {
         if (mode === 'preop') {
             const i = inputsLocal as Partial<PreopInputs>;
-            return `# 推理过程\n\n## 患者概况\n${(i.progressNote||'—').slice(0, 300)}\n\n## 异常检查结果识别\n- —\n\n## 术前危险因素分析及管理方案\n- —\n\n## 手术风险点讨论\n- —\n\n## 指南与资料建议\n- —\n\n## 综合结论\n- 拟行术式：${i.surgeryName || '—'}\n- 术前准备与随访要点：—`;
+            const abnormal = pickFromMessages(
+                messagesLocal,
+                ['住院医师', '主治医师', '副主任', '主持人'],
+                ['异常', '升', '降', '增', '影像', 'CT', 'MRI', '指标', '检', '报告'],
+                3,
+            );
+            const riskFactors = pickFromMessages(
+                messagesLocal,
+                ['主治医师', '副主任', '麻醉', '内分泌', '主持人'],
+                ['风险', '危险', '并发', '控制', '血压', '血糖', '监测', '合并'],
+                3,
+            );
+            const surgeryRisks = pickFromMessages(
+                messagesLocal,
+                ['副主任', '麻醉', '主持人'],
+                ['手术', '术中', '止血', '损伤', '神经', '难点', '管理'],
+                3,
+            );
+            const guidelineRefs = pickFromMessages(
+                messagesLocal,
+                [],
+                ['指南', '共识', '依据', '证据', '推荐'],
+                2,
+            );
+            const planSentence = pickFromMessages(
+                messagesLocal,
+                ['麻醉', '主持人', '内分泌'],
+                ['计划', '随访', '复查', '安排', '监测', '准备'],
+                1,
+            )[0] || '围术期准备按既定流程复核后实施。';
+            const hostSummary = findLastByRole(messagesLocal, '主持人')
+                || `拟行术式为${i.surgeryName || '—'}，请各专科于术前再次确认关键检查与风险对策。`;
+
+            return `# 推理过程\n\n## 患者概况\n${(i.progressNote || '—').slice(0, 300)}\n\n## 异常检查结果识别\n${formatList(abnormal)}\n\n## 术前危险因素分析及管理方案\n${formatList(riskFactors)}\n\n## 手术风险点讨论\n${formatList(surgeryRisks)}\n\n## 指南与资料建议\n${formatList(guidelineRefs)}\n\n## 综合结论\n- 拟行术式：${i.surgeryName || '—'}\n- 术前准备与随访要点：${planSentence}\n- 主持人总结：${hostSummary}`;
         }
+
         const d = inputsLocal as Partial<DifficultCaseInputs>;
-        return `# 推理过程\n\n## 病例关键节点\n${(d.progressNote||'—').slice(0, 300)}\n\n## 异常检查与结局指标\n- —\n\n## 专科风险焦点\n- 影像学：—\n- 病理：—\n- 放疗：—\n- 肿瘤内科：—\n- 外科评估：—\n\n## 方案对比与管理路径\n- —\n\n## 指南/循证资料链接\n- —\n\n## 下一步计划\n- —`;
+        const abnormal = pickFromMessages(
+            messagesLocal,
+            ['影像', '病理', '放疗', '肿瘤', '主持人'],
+            ['残留', '复发', '转移', '缩小', '病灶', '指标', '肿瘤', '缓解'],
+            3,
+        );
+        const planHighlights = pickFromMessages(
+            messagesLocal,
+            ['主持人', '胃肠外科', '肿瘤', '放疗'],
+            ['计划', '方案', '路径', '随访', '观察', '手术', '化疗'],
+            3,
+        );
+        const guidelineRefs = pickFromMessages(
+            messagesLocal,
+            [],
+            ['指南', '共识', '推荐', '循证', '研究'],
+            2,
+        );
+        const nextStep = pickFromMessages(
+            messagesLocal,
+            ['主持人', '胃肠外科', '肿瘤', '放疗'],
+            ['复查', '随访', '安排', '时间', '节点', '协调'],
+            2,
+        );
+
+        const describeRole = (keyword: string): string => {
+            const sentence = findLastByRole(messagesLocal, keyword);
+            return sentence || '—';
+        };
+
+        return `# 推理过程\n\n## 病例关键节点\n${(d.progressNote || '—').slice(0, 300)}\n\n## 异常检查与结局指标\n${formatList(abnormal)}\n\n## 专科风险焦点\n- 影像学：${describeRole('影像')}\n- 病理：${describeRole('病理')}\n- 放疗：${describeRole('放疗')}\n- 肿瘤内科：${describeRole('肿瘤内科')}\n- 外科评估：${describeRole('外科')}\n\n## 方案对比与管理路径\n${formatList(planHighlights)}\n\n## 指南/循证资料链接\n${formatList(guidelineRefs)}\n\n## 下一步计划\n${formatList(nextStep)}\n`;
     };
 
     const runDemoFallback = async (fromError = false) => {
@@ -288,7 +438,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                 return;
             } catch {}
         } catch {
-            setEditedDiscussion(localSummarize(mode, mockInputs, transcript));
+            setEditedDiscussion(localSummarize(mode, mockInputs, mock));
         }
         setGenerationStep('editing');
     };
@@ -301,16 +451,14 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         setQcResult(null);
         setDraftRecord('');
 
+        let normalizedDraft = '';
         try {
             const draft = await generateFinalReportWithFallback(mode, inputs, editedDiscussion, participants);
             const normalized = normalizeFinalMarkdown(draft);
             setDraftRecord(normalized);
-            
-            setGenerationStep('qc_running');
-            const qc = await runQCAnalysis(normalized);
-            setQcResult(qc);
-            
-            setGenerationStep('qc_review');
+            setFinalRecord(normalized);
+            normalizedDraft = normalized;
+            setGenerationStep('finished');
 
         } catch (e) {
             console.error(e);
@@ -318,6 +466,16 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             setGenerationStep('editing');
         } finally {
             setIsLoading(false);
+        }
+
+        if (normalizedDraft) {
+            try {
+                const qc = await runQCAnalysis(normalizedDraft);
+                setQcResult(qc);
+            } catch (qcError) {
+                console.error(qcError);
+                setNotice('文书已生成，本地未能完成AI质控，请人工快速复核或稍后重试。');
+            }
         }
     };
     
@@ -451,8 +609,6 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                         {generationStep === 'discussing' && '讨论区'}
                         {generationStep === 'editing' && '推理过程'}
                         {generationStep === 'finalizing' && '推理过程 / 生成术前讨论记录...'}
-                        {generationStep === 'qc_running' && '术前讨论记录质控中...'}
-                        {generationStep === 'qc_review' && '质控报告'}
                         {generationStep === 'finished' && '推理过程'}
                     </h2>
                      {generationStep !== 'idle' && (
@@ -493,17 +649,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                             inputs={inputs}
                             rawTranscript={rawTranscript}
                             recordContent={finalRecord || draftRecord}
-                        />
-                    )}
-                    {generationStep === 'qc_running' && <ScanningView message="正在进行质控校验..." />}
-                    {generationStep === 'qc_review' && qcResult && (
-                        <QCReviewView
-                            result={qcResult}
-                            onConfirm={() => {
-                                setFinalRecord(draftRecord);
-                                setGenerationStep('finished');
-                            }}
-                            onGoBack={() => setGenerationStep('editing')}
+                            qcResult={qcResult}
                         />
                     )}
                 </div>
@@ -520,14 +666,6 @@ const IdlePlaceholder = () => (
          <Icon name="fileText" className="h-16 w-16 mb-4 text-gray-300" />
         <h3 className="font-bold text-lg">等待生成</h3>
         <p className="max-w-xs">在左侧面板完成信息填写并启动讨论后，这里将逐步呈现结构化的医疗推理过程。</p>
-    </div>
-);
-
-const ScanningView: React.FC<{ message: string }> = ({ message }) => (
-    <div className="flex flex-col items-center justify-center h-full text-center text-gray-500 p-4">
-        <Icon name="loader" className="h-16 w-16 text-brand-blue animate-spin mx-auto mb-6" />
-        <h2 className="text-xl font-bold text-gray-800 mb-4">{message}</h2>
-        <p className="text-gray-500">AI 正在对草稿进行深度分析...</p>
     </div>
 );
 
@@ -586,9 +724,9 @@ const DiscussionMessageBubble = React.forwardRef<HTMLDivElement, { message: Disc
     )
 });
 
-const DiscussionView: React.FC<{ 
+const DiscussionView: React.FC<{
     mode: TemplateType;
-    messages: DiscussionMessage[]; 
+    messages: DiscussionMessage[];
     editedContent: string;
     onEdit: (c: string) => void;
     onGenerateRecord: () => void; 
@@ -599,7 +737,8 @@ const DiscussionView: React.FC<{
     inputs: Partial<PreopInputs & DifficultCaseInputs>;
     rawTranscript: string;
     recordContent: string;
-}> = ({ mode, messages, editedContent, onEdit, onGenerateRecord, step, isLoading, showEvidence, toggleEvidence, inputs, rawTranscript, recordContent }) => {
+    qcResult: ComplexQCResult | null;
+}> = ({ mode, messages, editedContent, onEdit, onGenerateRecord, step, isLoading, showEvidence, toggleEvidence, inputs, rawTranscript, recordContent, qcResult }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const messageRefs = useRef<Map<string, React.RefObject<HTMLDivElement>>>(new Map());
 
@@ -677,6 +816,7 @@ const DiscussionView: React.FC<{
                             {buttonLabel}
                         </button>
                         <RecordTemplatePreview record={recordContent} mode={mode} />
+                        {qcResult && <InlineQualityPanel result={qcResult} />}
                     </div>
                 </div>
             )}
@@ -690,71 +830,41 @@ const SEVERITY_DETAILS: Record<FindingSeverity, { color: string; icon: any; bg: 
     [FindingSeverity.SUGGESTION]: { color: 'text-blue-700', icon: 'edit', bg: 'bg-blue-100' },
 };
 
-const SeverityCount: React.FC<{ severity: FindingSeverity; count: number }> = ({ severity, count }) => {
-    const details = SEVERITY_DETAILS[severity];
-    return (
-        <div className="text-center">
-            <Icon name={details.icon} className={`h-8 w-8 mx-auto ${details.color}`} />
-            <p className="text-2xl font-bold mt-1">{count}</p>
-            <p className={`text-xs font-semibold ${details.color}`}>{severity}</p>
-        </div>
-    );
-};
-
-const QCReviewView: React.FC<{
-    result: ComplexQCResult;
-    onConfirm: () => void;
-    onGoBack: () => void;
-}> = ({ result, onConfirm, onGoBack }) => {
-    const severityCounts = result.findings.reduce((acc, finding) => {
-        acc[finding.severity] = (acc[finding.severity] || 0) + 1;
-        return acc;
-    }, {} as Record<FindingSeverity, number>);
-
-    return (
-        <div className="p-4 h-full flex flex-col">
-            <div className="bg-gray-50 rounded-lg p-4 mb-4 border border-gray-200 grid grid-cols-1 sm:grid-cols-12 gap-4 sm:gap-6 items-center flex-shrink-0">
-                <div className="col-span-1 sm:col-span-2 flex flex-col items-center justify-center">
-                    <p className="text-sm text-gray-500">综合评分</p>
-                    <p className="text-5xl font-bold text-brand-blue">{result.overallScore}</p>
-                    <p className="text-sm text-gray-500">/ 100</p>
-                </div>
-                <div className="col-span-1 sm:col-span-6 w-full text-center sm:text-left">
-                    <h3 className="font-bold text-gray-800">报告摘要</h3>
-                    <p className="text-sm text-gray-600">{result.summary}</p>
-                </div>
-                <div className="col-span-1 sm:col-span-4 flex justify-around w-full">
-                    <SeverityCount severity={FindingSeverity.CRITICAL} count={severityCounts[FindingSeverity.CRITICAL] || 0} />
-                    <SeverityCount severity={FindingSeverity.MAJOR} count={severityCounts[FindingSeverity.MAJOR] || 0} />
-                    <SeverityCount severity={FindingSeverity.SUGGESTION} count={severityCounts[FindingSeverity.SUGGESTION] || 0} />
-                </div>
+const InlineQualityPanel: React.FC<{ result: ComplexQCResult }> = ({ result }) => (
+    <div className="bg-white border rounded-lg p-3 space-y-2">
+        <div className="flex items-center justify-between">
+            <h4 className="font-semibold text-sm text-gray-700">AI 质控建议</h4>
+            <div className="text-right">
+                <p className="text-lg font-bold text-brand-blue leading-none">
+                    {result.overallScore}
+                    <span className="text-xs text-gray-500"> / 100</span>
+                </p>
             </div>
-
-            <div className="flex-1 overflow-y-auto space-y-2 p-2 bg-gray-100 rounded-lg">
-                <h4 className="font-semibold px-2 text-gray-700">发现项 ({result.findings.length})</h4>
-                 {result.findings.length > 0 ? result.findings.map(finding => 
-                    <div key={finding.id} className="bg-white rounded-lg p-3 border shadow-sm">
-                        <div className="flex items-center text-xs font-bold mb-2">
-                            <span className={`px-2 py-0.5 rounded-full ${SEVERITY_DETAILS[finding.severity].bg} ${SEVERITY_DETAILS[finding.severity].color}`}>{finding.severity}</span>
+        </div>
+        <p className="text-sm text-gray-600 leading-relaxed">{result.summary}</p>
+        <details className="text-xs bg-gray-50 border border-dashed border-gray-200 rounded-md p-2">
+            <summary className="cursor-pointer font-semibold text-gray-700">展开查看发现 ({result.findings.length})</summary>
+            <div className="mt-2 space-y-2">
+                {result.findings.length > 0 ? result.findings.map(finding => (
+                    <div key={finding.id} className="bg-white border rounded-md p-2 shadow-sm space-y-1">
+                        <div className="flex items-center text-[11px] font-semibold">
+                            <span className={`px-2 py-0.5 rounded-full ${SEVERITY_DETAILS[finding.severity].bg} ${SEVERITY_DETAILS[finding.severity].color}`}>
+                                {finding.severity}
+                            </span>
                             <span className="ml-2 text-gray-500">{finding.category}</span>
                         </div>
-                        <p className="font-semibold text-sm text-gray-800 mb-2">{finding.issue}</p>
-                        <p className="text-sm text-green-800 bg-green-50 p-2 rounded-md"><span className="font-bold">建议:</span> {finding.suggestion}</p>
+                        <p className="text-sm text-gray-800 font-semibold">{finding.issue}</p>
+                        <p className="text-xs text-green-700 bg-green-50 rounded px-2 py-1 leading-relaxed">
+                            <span className="font-semibold">建议：</span>
+                            {finding.suggestion}
+                        </p>
                     </div>
-                ) : <p className="text-center text-gray-500 py-6">AI质控完成，未发现明显问题。</p>}
+                )) : <p className="text-center text-gray-500 py-2">AI 质控完成，未发现明显问题。</p>}
             </div>
+        </details>
+    </div>
+);
 
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 flex-shrink-0">
-                <button onClick={onGoBack} className="bg-gray-200 text-gray-700 font-bold py-3 px-4 rounded-lg hover:bg-gray-300 transition-colors">
-                    返回修改
-                </button>
-                <button onClick={onConfirm} className="bg-brand-green text-white font-bold py-3 px-4 rounded-lg hover:bg-green-600 transition-colors">
-                    确认并完成
-                </button>
-            </div>
-        </div>
-    );
-};
 
 // --- Participants Editor ---
 const ParticipantsEditor: React.FC<{ participants: Attendee[]; setParticipants: (p: Attendee[]) => void; }> = ({ participants, setParticipants }) => {
