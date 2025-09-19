@@ -216,7 +216,8 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                 setGenerationStep('editing');
                 setError(null);
                 setNotice('在线生成失败，已切换至本地推理引擎生成讨论与文书。');
-            } catch {
+            } catch (offlineError) {
+                console.error('[local-fallback-error]', offlineError);
                 setError('讨论生成失败，请检查网络或模型权限。');
                 setGenerationStep('idle');
             }

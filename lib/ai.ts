@@ -150,16 +150,7 @@ const OPENROUTER_RESPONSE_FORMAT = {
   },
 };
 
-const OPENROUTER_QC_RESPONSE_FORMAT = {
-  type: 'json_schema',
-  json_schema: {
-    name: 'mdt_qc_json',
-    schema: {
-      type: 'object',
-      additionalProperties: true,
-    },
-  },
-};
+const OPENROUTER_QC_RESPONSE_FORMAT = { type: 'json_object' };
 
 const sanitizeHeaderValue = (value?: string, fallback = ''): string => {
   if (!value) return fallback;
@@ -535,10 +526,17 @@ async function generateAgentTurn(
     { role: 'user', content: userPrompt },
   ];
 
-  const resp = await openrouterChat(requestPayload, { extra: { response_format: OPENROUTER_RESPONSE_FORMAT } });
-
-  const json = await resp.json();
-  let text = extractTextFromCompletion(json);
+  let text: string | null = null;
+  try {
+    const resp = await openrouterChat(requestPayload, { extra: { response_format: OPENROUTER_RESPONSE_FORMAT } });
+    const json = await resp.json();
+    text = extractTextFromCompletion(json);
+    if (!text) {
+      console.warn('[primary-model-empty]', { model: OPENROUTER_MODEL, message: json });
+    }
+  } catch (primaryError) {
+    console.warn('[primary-model-error]', primaryError);
+  }
 
   if (!text && OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
     try {
@@ -548,6 +546,9 @@ async function generateAgentTurn(
       });
       const fallbackJson = await fallbackResp.json();
       text = extractTextFromCompletion(fallbackJson);
+      if (!text) {
+        console.warn('[fallback-model-empty]', { model: OPENROUTER_FALLBACK_MODEL, message: fallbackJson });
+      }
     } catch (fallbackError) {
       console.warn('[fallback-model-error]', fallbackError);
     }
