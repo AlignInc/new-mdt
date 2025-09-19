@@ -141,6 +141,27 @@ const MainLayout: React.FC = () => {
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
 
   React.useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const updateAppHeight = () => {
+      const height = window.innerHeight;
+      document.documentElement.style.setProperty('--app-height', `${height}px`);
+    };
+
+    updateAppHeight();
+
+    window.addEventListener('resize', updateAppHeight);
+    window.addEventListener('orientationchange', updateAppHeight);
+
+    return () => {
+      window.removeEventListener('resize', updateAppHeight);
+      window.removeEventListener('orientationchange', updateAppHeight);
+    };
+  }, []);
+
+  React.useEffect(() => {
     if (isDesktop) {
       setIsMobileSidebarOpen(false);
       return;
@@ -161,7 +182,10 @@ const MainLayout: React.FC = () => {
   const closeMobileSidebar = () => setIsMobileSidebarOpen(false);
 
   return (
-    <div className="relative flex min-h-screen lg:h-screen bg-gray-100 font-sans overflow-x-hidden lg:overflow-hidden">
+    <div
+      className="relative flex min-h-screen lg:h-screen bg-gray-100 font-sans overflow-x-hidden lg:overflow-hidden"
+      style={{ minHeight: 'var(--app-height, 100vh)' }}
+    >
       {!isDesktop && isMobileSidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 lg:hidden"
@@ -185,7 +209,7 @@ const MainLayout: React.FC = () => {
         />
         <main
           className="flex-1 bg-gray-100 overflow-y-auto min-h-0"
-          style={{ height: 'calc(100dvh - 4rem)' }}
+          style={{ minHeight: 'calc(var(--app-height, 100vh) - 4rem)', height: 'calc(var(--app-height, 100vh) - 4rem)' }}
         >
           <Outlet />
         </main>
