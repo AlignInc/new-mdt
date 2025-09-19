@@ -150,6 +150,17 @@ const OPENROUTER_RESPONSE_FORMAT = {
   },
 };
 
+const OPENROUTER_QC_RESPONSE_FORMAT = {
+  type: 'json_schema',
+  json_schema: {
+    name: 'mdt_qc_json',
+    schema: {
+      type: 'object',
+      additionalProperties: true,
+    },
+  },
+};
+
 const sanitizeHeaderValue = (value?: string, fallback = ''): string => {
   if (!value) return fallback;
   const ascii = value.replace(/[^ -~]+/g, '').trim();
@@ -304,6 +315,30 @@ const extractTextFromCompletion = (completion: any): string | null => {
   }
 
   return text && text.trim() ? text.trim() : null;
+};
+
+const extractJsonFromCompletion = (completion: any): any | null => {
+  const message = completion?.choices?.[0]?.message;
+  if (!message) return null;
+  const raw = typeof message.content === 'string' ? message.content.trim() : '';
+  if (raw) {
+    try {
+      return JSON.parse(raw);
+    } catch {}
+  }
+
+  const summaryDetail = Array.isArray(message.reasoning_details)
+    ? message.reasoning_details.find((detail: any) => typeof detail?.summary === 'string')
+    : null;
+  const source = typeof message.reasoning === 'string' ? message.reasoning : summaryDetail?.summary;
+  if (!source) return null;
+  const match = source.match(/\{[\s\S]*\}/);
+  if (match) {
+    try {
+      return JSON.parse(match[0]);
+    } catch {}
+  }
+  return null;
 };
 
 const pickSentences = (text: string | undefined, count: number, fallback: string): string => {
@@ -808,14 +843,31 @@ const QC_PROMPT = (recordText: string) => `
 病例如下：\n---\n${recordText}\n---`;
 
 export async function runQCAnalysis(recordText: string): Promise<ComplexQCResult> {
-  const resp = await openrouterChat([{ role: 'user', content: QC_PROMPT(recordText) }], false);
-  const json = await resp.json();
-  let text: string = json.choices?.[0]?.message?.content || '';
-  text = String(text || '').trim();
-  // 尝试提取 JSON
-  const match = text.match(/\{[\s\S]*\}$/);
-  const payload = match ? match[0] : text;
-  return JSON.parse(payload) as ComplexQCResult;
+  const payload = [{ role: 'user', content: QC_PROMPT(recordText) }];
+
+  const attempt = async (model?: string): Promise<ComplexQCResult> => {
+    const resp = await openrouterChat(payload, { extra: { response_format: OPENROUTER_QC_RESPONSE_FORMAT }, model });
+    const completion = await resp.json();
+    const parsed = extractJsonFromCompletion(completion);
+    if (!parsed) {
+      throw new Error('QC response empty');
+    }
+    return parsed as ComplexQCResult;
+  };
+
+  try {
+    return await attempt();
+  } catch (primaryError) {
+    if (OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
+      try {
+        return await attempt(OPENROUTER_FALLBACK_MODEL);
+      } catch (fallbackError) {
+        console.warn('[qc-fallback-error]', fallbackError);
+        throw primaryError;
+      }
+    }
+    throw primaryError;
+  }
 }
 
 // Local fallback QC: heuristic scoring and basic findings when network/model is unavailable
