@@ -87,8 +87,9 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const layoutClasses = useMemo(() => {
         const classes = [
             'grid grid-cols-1 gap-4 p-4',
+            'h-full min-h-[calc(var(--app-height,100vh)-4rem)]',
             'lg:grid-rows-[minmax(0,1fr)]',
-            'lg:min-h-[calc(100vh-4rem)] lg:h-full',
+            'lg:min-h-[calc(var(--app-height,100vh)-4rem)] lg:h-full',
             'overflow-visible lg:overflow-hidden'
         ];
 
