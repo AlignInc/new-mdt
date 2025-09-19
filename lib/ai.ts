@@ -11,6 +11,7 @@ if (!API_KEY) {
 const OPENROUTER_MODEL = (process.env as any).OPENROUTER_MODEL || 'openai/gpt-5';
 const OPENROUTER_FALLBACK_MODEL = (process.env as any).OPENROUTER_FALLBACK_MODEL || 'openai/gpt-4.1-mini';
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
+const OPENROUTER_PROXY_URL = (process.env as any).OPENROUTER_PROXY_URL || '';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -163,21 +164,31 @@ async function openrouterChat(
   options: { stream?: boolean; extra?: Record<string, any>; model?: string } = {},
 ): Promise<Response> {
   const { stream = false, extra = {}, model } = options;
+  const isBrowser = typeof window !== 'undefined';
+  const endpoint = isBrowser
+    ? (OPENROUTER_PROXY_URL || '/.netlify/functions/openrouter-proxy')
+    : `${OPENROUTER_BASE}/chat/completions`;
   const headers: Record<string, string> = {
-    'Authorization': `Bearer ${API_KEY}`,
     'Content-Type': 'application/json',
     'Accept': 'application/json',
   };
+  if (!isBrowser) {
+    headers['Authorization'] = `Bearer ${API_KEY}`;
+  }
   const configuredTitle = (process.env as any).OPENROUTER_APP_TITLE;
-  headers['X-Title'] = sanitizeHeaderValue(configuredTitle, DEFAULT_OPENROUTER_TITLE);
+  if (!isBrowser) {
+    headers['X-Title'] = sanitizeHeaderValue(configuredTitle, DEFAULT_OPENROUTER_TITLE);
+  }
 
   let referer = (process.env as any).OPENROUTER_REFERER;
   try {
-    if (typeof window !== 'undefined' && window.location?.origin) {
+    if (isBrowser && window.location?.origin) {
       referer = window.location.origin;
     }
   } catch {}
-  headers['X-Referer'] = sanitizeHeaderValue(referer, DEFAULT_OPENROUTER_REFERER);
+  if (!isBrowser) {
+    headers['X-Referer'] = sanitizeHeaderValue(referer, DEFAULT_OPENROUTER_REFERER);
+  }
 
   const body = JSON.stringify({
     model: model || OPENROUTER_MODEL,
@@ -189,11 +200,11 @@ async function openrouterChat(
     ...extra,
   });
 
-  if (!API_KEY) {
+  if (!isBrowser && !API_KEY) {
     throw new Error('Missing API key. Please configure OPENROUTER_API_KEY (or API_KEY) in your deployment environment.');
   }
 
-  const resp = await fetch(`${OPENROUTER_BASE}/chat/completions`, {
+  const resp = await fetch(endpoint, {
     method: 'POST',
     headers,
     body,
