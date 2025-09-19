@@ -161,7 +161,7 @@ const MainLayout: React.FC = () => {
   const closeMobileSidebar = () => setIsMobileSidebarOpen(false);
 
   return (
-    <div className="relative flex h-screen bg-gray-100 font-sans overflow-hidden">
+    <div className="relative flex min-h-screen lg:h-screen bg-gray-100 font-sans overflow-x-hidden lg:overflow-hidden">
       {!isDesktop && isMobileSidebarOpen && (
         <div
           className="fixed inset-0 z-30 bg-black/40 lg:hidden"
@@ -183,7 +183,10 @@ const MainLayout: React.FC = () => {
           isMobileSidebarOpen={isMobileSidebarOpen}
           onToggleSidebar={handleSidebarToggle}
         />
-        <main className="flex-1 bg-gray-100 overflow-y-auto min-h-0" style={{ height: 'calc(100vh - 4rem)' }}>
+        <main
+          className="flex-1 bg-gray-100 overflow-y-auto min-h-0"
+          style={{ height: 'calc(100dvh - 4rem)' }}
+        >
           <Outlet />
         </main>
       </div>
