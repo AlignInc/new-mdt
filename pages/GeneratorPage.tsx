@@ -50,6 +50,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const [qcResult, setQcResult] = useState<ComplexQCResult | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [isLoading, setIsLoading] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
     const [participants, setParticipants] = useState<Attendee[]>([]);
     const [showEvidence, setShowEvidence] = useState(false);
     const [paused, setPaused] = useState(false);
@@ -99,6 +100,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         setQcResult(null);
         setIsLoading(false);
         setError(null);
+        setNotice(null);
     };
 
     // Initialize default participants on mount
@@ -161,12 +163,14 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         // Reset only the output state, not inputs
         setDiscussionMessages([]);
         setEditedDiscussion('');
+        setDraftRecord('');
         setFinalRecord('');
+        setRawTranscript('');
         setQcResult(null);
         setError(null);
         setIsLoading(true);
         setGenerationStep('discussing');
-        
+
         try {
             const stream = generateDiscussionStream(mode, inputs);
             
@@ -202,26 +206,16 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             // 进入“纪要提炼”：用AI将聊天记录转为结构化纪要
             const summary = await summarizeDiscussion(mode, inputs, finalMessages);
             setEditedDiscussion(summary);
-            // 自动生成正式术前记录作为讨论结果（仍可回到编辑）
-            try {
-                const draft = await generateFinalReportWithFallback(mode, inputs, summary, participants);
-                setDraftRecord(draft);
-                setFinalRecord(draft);
-                setGenerationStep('finished');
-            } catch {
-                setGenerationStep('editing');
-            }
+            setGenerationStep('editing');
         } catch (e) {
             console.error(e);
             // 在线生成失败：不切到演示 Mock，直接用本地模板生成正式草稿，避免出现聊天流水账或无关示例
             try {
                 const summaryLocal = localSummarize(mode, inputs, '');
-                const draft = await generateFinalReportWithFallback(mode, inputs, summaryLocal, participants);
                 setEditedDiscussion(summaryLocal);
-                setDraftRecord(draft);
-                setFinalRecord(draft);
-                setGenerationStep('finished');
-                setError('在线生成失败，已用本地模板生成正式文档。');
+                setGenerationStep('editing');
+                setError(null);
+                setNotice('在线生成失败，已切换至本地推理引擎生成讨论与文书。');
             } catch {
                 setError('讨论生成失败，请检查网络或模型权限。');
                 setGenerationStep('idle');
@@ -235,16 +229,17 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const localSummarize = (mode: TemplateType, inputsLocal: Partial<PreopInputs & DifficultCaseInputs>, transcript: string) => {
         if (mode === 'preop') {
             const i = inputsLocal as Partial<PreopInputs>;
-            return `# 讨论纪要（提炼版）\n\n## 病例摘要\n${(i.progressNote||'—').slice(0, 600)}\n\n## 关键信息与检查要点\n${(i.preopSummary||'—').slice(0, 600)}\n\n## 手术方案与麻醉要点\n- 术式：${i.surgeryName || '—'}\n- 麻醉方式：—\n\n## 主要风险与防范\n- —\n\n## 护理与资源准备\n- —\n\n## 医患沟通要点\n- —\n\n## 初步结论\n- —`;
+            return `# 推理过程\n\n## 患者概况\n${(i.progressNote||'—').slice(0, 300)}\n\n## 异常检查结果识别\n- —\n\n## 术前危险因素分析及管理方案\n- —\n\n## 手术风险点讨论\n- —\n\n## 指南与资料建议\n- —\n\n## 综合结论\n- 拟行术式：${i.surgeryName || '—'}\n- 术前准备与随访要点：—`;
         }
         const d = inputsLocal as Partial<DifficultCaseInputs>;
-        return `# MDT讨论纪要（提炼版）\n\n## 病例摘要（含治疗经过）\n${(d.progressNote||'—').slice(0, 600)}\n\n## 各专科核心意见（提炼）\n- 影像科：—\n- 病理科：—\n- 放疗科：—\n- 肿瘤内科：—\n- 外科：—\n\n## 方案对比与取舍\n- —\n\n## 共识与下一步计划\n- —`;
+        return `# 推理过程\n\n## 病例关键节点\n${(d.progressNote||'—').slice(0, 300)}\n\n## 异常检查与结局指标\n- —\n\n## 专科风险焦点\n- 影像学：—\n- 病理：—\n- 放疗：—\n- 肿瘤内科：—\n- 外科评估：—\n\n## 方案对比与管理路径\n- —\n\n## 指南/循证资料链接\n- —\n\n## 下一步计划\n- —`;
     };
 
     const runDemoFallback = async (fromError = false) => {
         const mockInputs = mode === 'preop' ? MOCK_PREOP_INPUTS : MOCK_DIFFICULT_CASE_INPUTS;
         if (fromError) {
-            setError('在线生成失败，已切换到离线演示模式。');
+            setNotice('在线生成失败，已切换到离线演示模式。');
+            setError(null);
         }
         setGenerationStep('discussing');
         const mock = MOCK_DISCUSSION_MESSAGES[mode];
@@ -284,6 +279,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         setIsLoading(true);
         setGenerationStep('finalizing');
         setError(null);
+        setNotice(null);
         setQcResult(null);
         setDraftRecord('');
 
@@ -362,8 +358,8 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                             <textarea value={inputs.progressNote || ''} onChange={e => handleInputChange('progressNote', e.target.value)} placeholder="粘贴完整首次病程记录，建议包含主诉、现病史、查体、辅助检查等要点。" rows={8} className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y" />
                         </div>
                         <div>
-                            <label className="text-sm font-semibold text-gray-700">术前小结（原文）</label>
-                            <textarea value={inputs.preopSummary || ''} onChange={e => handleInputChange('preopSummary', e.target.value)} placeholder="粘贴术前小结，建议包含诊断依据、合并症评估与拟行术式、术前准备等信息。" rows={8} className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y" />
+                            <label className="text-sm font-semibold text-gray-700">术前检查及化验结果（原文）</label>
+                            <textarea value={inputs.preopSummary || ''} onChange={e => handleInputChange('preopSummary', e.target.value)} placeholder="粘贴关键术前检查与化验结果，建议包含影像、实验室、功能评估及疑似危险信号。" rows={8} className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y" />
                         </div>
                         <div>
                             <label className="text-sm font-semibold text-gray-700">拟行术式</label>
@@ -414,6 +410,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                 
                 <div className="pt-4 mt-auto">
                     {error && <p className="text-danger text-sm text-center mb-2">{error}</p>}
+                    {notice && !error && <p className="text-sm text-center mb-2 text-brand-blue">{notice}</p>}
                     <button
                         onClick={handleGenerateDiscussion}
                         disabled={isGenerateDisabled || isLoading}
@@ -433,13 +430,13 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             >
                 <div className={`${isDiscussionFull ? 'p-3' : 'p-5 pb-0'} flex justify-between items-center`}>
                     <h2 className="text-xl font-bold text-gray-800">
-                        {generationStep === 'idle' && '准备生成'}
+                        {generationStep === 'idle' && '推理待启动'}
                         {generationStep === 'discussing' && '讨论区'}
-                        {generationStep === 'editing' && '正式文书（草稿）编辑'}
-                        {generationStep === 'finalizing' && '生成正式文书...'}
-                        {generationStep === 'qc_running' && '文书质控中...'}
+                        {generationStep === 'editing' && '推理过程'}
+                        {generationStep === 'finalizing' && '推理过程 / 生成术前讨论记录...'}
+                        {generationStep === 'qc_running' && '术前讨论记录质控中...'}
                         {generationStep === 'qc_review' && '质控报告'}
-                        {generationStep === 'finished' && '正式文书（草稿）'}
+                        {generationStep === 'finished' && '推理过程'}
                     </h2>
                      {generationStep !== 'idle' && (
                         <button onClick={() => resetGenerationState(true)} className="text-sm text-gray-500 hover:text-brand-blue font-semibold">
@@ -465,18 +462,20 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                         </div>
                     )}
                     {generationStep === 'idle' && <IdlePlaceholder />}
-                    {(generationStep === 'discussing' || generationStep === 'finalizing' || generationStep === 'editing') && (
+                    {(generationStep === 'discussing' || generationStep === 'finalizing' || generationStep === 'editing' || generationStep === 'finished') && (
                         <DiscussionView 
+                            mode={mode}
                             messages={discussionMessages} 
                             editedContent={editedDiscussion}
                             onEdit={setEditedDiscussion}
-                            onFinalize={handleFinalizeRecord}
+                            onGenerateRecord={handleFinalizeRecord}
                             step={generationStep}
                             isLoading={isLoading}
                             showEvidence={showEvidence}
                             toggleEvidence={() => setShowEvidence(s => !s)}
                             inputs={inputs}
                             rawTranscript={rawTranscript}
+                            recordContent={finalRecord || draftRecord}
                         />
                     )}
                     {generationStep === 'qc_running' && <ScanningView message="正在进行质控校验..." />}
@@ -490,7 +489,6 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                             onGoBack={() => setGenerationStep('editing')}
                         />
                     )}
-                    {generationStep === 'finished' && <FinalRecordView content={finalRecord} />}
                 </div>
             </div>
         </div>
@@ -504,7 +502,7 @@ const IdlePlaceholder = () => (
     <div className="flex flex-col items-center justify-center h-full text-center text-gray-500 p-4">
          <Icon name="fileText" className="h-16 w-16 mb-4 text-gray-300" />
         <h3 className="font-bold text-lg">等待生成</h3>
-        <p className="max-w-xs">在左侧面板完成内容输入后，点击“AI 生成讨论记录”按钮，即可在此处查看讨论过程。</p>
+        <p className="max-w-xs">在左侧面板完成信息填写并启动讨论后，这里将逐步呈现结构化的医疗推理过程。</p>
     </div>
 );
 
@@ -572,17 +570,19 @@ const DiscussionMessageBubble = React.forwardRef<HTMLDivElement, { message: Disc
 });
 
 const DiscussionView: React.FC<{ 
+    mode: TemplateType;
     messages: DiscussionMessage[]; 
     editedContent: string;
     onEdit: (c: string) => void;
-    onFinalize: () => void; 
+    onGenerateRecord: () => void; 
     step: GenerationStep;
     isLoading: boolean;
     showEvidence: boolean;
     toggleEvidence: () => void;
     inputs: Partial<PreopInputs & DifficultCaseInputs>;
     rawTranscript: string;
-}> = ({ messages, editedContent, onEdit, onFinalize, step, isLoading, showEvidence, toggleEvidence, inputs, rawTranscript }) => {
+    recordContent: string;
+}> = ({ mode, messages, editedContent, onEdit, onGenerateRecord, step, isLoading, showEvidence, toggleEvidence, inputs, rawTranscript, recordContent }) => {
     const containerRef = useRef<HTMLDivElement>(null);
     const messageRefs = useRef<Map<string, React.RefObject<HTMLDivElement>>>(new Map());
 
@@ -598,78 +598,72 @@ const DiscussionView: React.FC<{
         }
     }, [messages]);
 
-    const showEditor = step === 'editing' || step === 'finalizing';
+    const showEditor = step === 'editing' || step === 'finalizing' || step === 'finished';
+    const buttonLabel = mode === 'preop' ? '一键生成术前讨论记录' : '一键生成 MDT 讨论记录';
 
     return (
         <div className="flex flex-col h-full p-4 min-h-0">
-             {(step !== 'finished' && step !== 'idle' && step !== 'qc_review' && step !== 'qc_running') && (
-                <>
-                {step === 'discussing' && (
-                  <div ref={containerRef} className="flex-1 overflow-y-auto pr-2 py-2 min-h-0 h-full">
-                      <TransitionGroup component="div" className="flex flex-col space-y-8">
-                          {messages.map((msg, index) => (
-                              <CSSTransition
-                                  key={index}
-                                  nodeRef={messageRefs.current.get(String(index))!}
-                                  timeout={400}
-                                  classNames="message"
-                              >
-                              <DiscussionMessageBubble ref={messageRefs.current.get(String(index))} message={msg} />
-                              </CSSTransition>
-                          ))}
-                      </TransitionGroup>
-                      <div className="flex justify-start mt-4">
-                          <div className="flex items-center space-x-1 p-3 rounded-lg bg-gray-200 typing-indicator">
-                              <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
-                              <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
-                              <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
-                          </div>
+            {step === 'discussing' && (
+              <div ref={containerRef} className="flex-1 overflow-y-auto pr-2 py-2 min-h-0 h-full">
+                  <TransitionGroup component="div" className="flex flex-col space-y-8">
+                      {messages.map((msg, index) => (
+                          <CSSTransition
+                              key={index}
+                              nodeRef={messageRefs.current.get(String(index))!}
+                              timeout={400}
+                              classNames="message"
+                          >
+                          <DiscussionMessageBubble ref={messageRefs.current.get(String(index))} message={msg} />
+                          </CSSTransition>
+                      ))}
+                  </TransitionGroup>
+                  <div className="flex justify-start mt-4">
+                      <div className="flex items-center space-x-1 p-3 rounded-lg bg-gray-200 typing-indicator">
+                          <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
+                          <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
+                          <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
                       </div>
                   </div>
-                )}
-                
-                <div className={`transition-opacity duration-500 ${!showEditor ? 'opacity-0 pointer-events-none h-0' : 'opacity-100 h-full'} min-h-0`} style={{ flex: '2 1 0%' }}>
-                    {showEditor && (
-                        <div className="flex flex-col h-full space-y-4">
-                            <div className="flex-1 min-h-0">
-                                <div className="flex items-center justify-between mb-2">
-                                  <p className="text-sm text-gray-600 font-semibold">讨论纪要（提炼版）已生成，您可在此编辑：</p>
-                                  <details className="text-xs">
-                                    <summary className="cursor-pointer select-none">查看原始讨论记录</summary>
-                                    <div className="mt-2 max-h-48 overflow-y-auto bg-gray-50 border rounded p-2 text-xs whitespace-pre-wrap">
-                                        {rawTranscript || '（无原始讨论记录）'}
-                                    </div>
-                                  </details>
-                                  <button onClick={toggleEvidence} className="text-xs px-2 py-1 rounded-md border hover:bg-gray-50">{showEvidence ? '隐藏证据面板' : '显示证据面板'}</button>
-                                </div>
-                                <MarkdownEditor value={editedContent} onChange={onEdit} disabled={step === 'finalizing'} />
-                            </div>
-                            {showEvidence && (
-                                <EvidencePanel inputs={inputs} />
-                            )}
-                            <div className="flex-shrink-0">
-                                <button
-                                    onClick={onFinalize}
-                                    disabled={isLoading}
-                                    className="w-full flex items-center justify-center bg-brand-blue text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-600 disabled:bg-gray-300 transition-colors text-lg"
-                                >
-                                    {isLoading && step === 'finalizing' ? <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" /> : <Icon name="check" className="h-6 w-6 mr-3" />}
-                                    生成并进行质控
-                                </button>
-                            </div>
-                        </div>
-                    )}
-                </div>
-                </>
-             )}
-        </div>
-    );
-};
+              </div>
+            )}
 
-const FinalRecordView: React.FC<{ content: string; }> = ({ content }) => {
-    const renderedHtml = useMemo(() => ({ __html: marked.parse(content) as string }), [content]);
-    return (
-        <div className="p-6 prose max-w-full overflow-y-auto h-full" dangerouslySetInnerHTML={renderedHtml} />
+            {showEditor && (
+                <div className="flex flex-col h-full space-y-4">
+                    <div className="flex-1 min-h-0">
+                        <div className="flex items-center justify-between mb-2">
+                          <div>
+                              <p className="text-sm text-gray-700 font-semibold">推理过程（可编辑）</p>
+                              <p className="text-xs text-gray-500">重点识别异常检查结果、术前危险因素、手术风险点与参考指南。</p>
+                          </div>
+                          <div className="flex items-center space-x-2">
+                              <details className="text-xs">
+                                <summary className="cursor-pointer select-none">查看原始讨论记录</summary>
+                                <div className="mt-2 max-h-48 overflow-y-auto bg-gray-50 border rounded p-2 text-xs whitespace-pre-wrap">
+                                    {rawTranscript || '（无原始讨论记录）'}
+                                </div>
+                              </details>
+                              <button onClick={toggleEvidence} className="text-xs px-2 py-1 rounded-md border hover:bg-gray-50">{showEvidence ? '隐藏证据面板' : '显示证据面板'}</button>
+                          </div>
+                        </div>
+                        <MarkdownEditor value={editedContent} onChange={onEdit} disabled={step === 'finalizing'} />
+                    </div>
+                    {showEvidence && (
+                        <EvidencePanel inputs={inputs} />
+                    )}
+                    <div className="space-y-3 flex-shrink-0">
+                        <button
+                            onClick={onGenerateRecord}
+                            disabled={isLoading}
+                            className="w-full flex items-center justify-center bg-brand-blue text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-600 disabled:bg-gray-300 transition-colors text-lg"
+                        >
+                            {isLoading && step === 'finalizing' ? <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" /> : <Icon name="sparkles" className="h-6 w-6 mr-3" />}
+                            {buttonLabel}
+                        </button>
+                        <RecordTemplatePreview record={recordContent} mode={mode} />
+                    </div>
+                </div>
+            )}
+        </div>
     );
 };
 
@@ -801,7 +795,7 @@ const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInput
             <div className="flex items-center justify-between mb-2">
                 <div className="space-x-2">
                     <button onClick={() => setTab('progress')} className={`text-xs px-2 py-1 rounded ${tab==='progress'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>首次病程记录</button>
-                    <button onClick={() => setTab('summary')} className={`text-xs px-2 py-1 rounded ${tab==='summary'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>{(inputs as any).preopSummary ? '术前小结' : '病程小结'}</button>
+                    <button onClick={() => setTab('summary')} className={`text-xs px-2 py-1 rounded ${tab==='summary'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>{(inputs as any).preopSummary ? '术前检查及化验结果' : '病程小结'}</button>
                 </div>
                 <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制全文</button>
             </div>
@@ -809,3 +803,25 @@ const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInput
         </div>
     );
 }
+
+const RecordTemplatePreview: React.FC<{ record: string; mode: TemplateType }> = ({ record, mode }) => {
+    const rendered = useMemo(() => ({ __html: marked.parse(record || '') as string }), [record]);
+    const copy = async () => {
+        if (!record) return;
+        try { await navigator.clipboard.writeText(record); } catch {}
+    };
+    const title = mode === 'preop' ? '术前讨论记录模版预览' : 'MDT 讨论记录模版预览';
+    return (
+        <div className="bg-white border rounded-lg p-3">
+            <div className="flex items-center justify-between mb-2">
+                <h4 className="font-semibold text-sm text-gray-700">{title}</h4>
+                {record && <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制 Markdown</button>}
+            </div>
+            {record ? (
+                <div className="max-h-64 overflow-y-auto prose prose-sm max-w-full" dangerouslySetInnerHTML={rendered} />
+            ) : (
+                <p className="text-xs text-gray-500">点击上方按钮后将在此处展示最新模版内容。</p>
+            )}
+        </div>
+    );
+};

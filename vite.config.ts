@@ -8,7 +8,10 @@ export default defineConfig(({ mode }) => {
         'process.env.API_KEY': JSON.stringify(env.OPENROUTER_API_KEY || env.GEMINI_API_KEY),
         'process.env.GEMINI_API_KEY': JSON.stringify(env.GEMINI_API_KEY),
         'process.env.OPENROUTER_API_KEY': JSON.stringify(env.OPENROUTER_API_KEY),
-        'process.env.OPENROUTER_MODEL': JSON.stringify(env.OPENROUTER_MODEL || 'x-ai/grok-code-fast-1')
+        'process.env.OPENROUTER_MODEL': JSON.stringify(env.OPENROUTER_MODEL || 'openai/gpt-5'),
+        'process.env.OPENROUTER_FALLBACK_MODEL': JSON.stringify(env.OPENROUTER_FALLBACK_MODEL || 'openai/gpt-4.1-mini'),
+        'process.env.OPENROUTER_APP_TITLE': JSON.stringify(env.OPENROUTER_APP_TITLE),
+        'process.env.OPENROUTER_REFERER': JSON.stringify(env.OPENROUTER_REFERER),
       },
       resolve: {
         alias: {

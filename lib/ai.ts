@@ -8,25 +8,183 @@ if (!API_KEY) {
   try { console.warn('API key not set. Online AI features will be disabled until configured.'); } catch {}
 }
 
-const OPENROUTER_MODEL = (process.env as any).OPENROUTER_MODEL || 'x-ai/grok-code-fast-1';
+const OPENROUTER_MODEL = (process.env as any).OPENROUTER_MODEL || 'openai/gpt-5';
+const OPENROUTER_FALLBACK_MODEL = (process.env as any).OPENROUTER_FALLBACK_MODEL || 'openai/gpt-4.1-mini';
 const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
-async function openrouterChat(messages: ChatMessage[], stream = false): Promise<Response> {
+type AgentSpec = {
+  id: string;
+  displayRole: string;
+  color: string;
+  align: 'left' | 'right';
+  focus: string;
+  specialtyRemark?: string;
+};
+
+const PREOP_AGENT_SEQUENCE: AgentSpec[] = [
+  {
+    id: 'host_open',
+    displayRole: '主持人 (神外主任)',
+    color: 'bg-blue-600',
+    align: 'right',
+    focus: '概述病例及讨论目标，点名住院医师做结构化病情汇报，强调需关注的关键检查或危险信号。',
+  },
+  {
+    id: 'resident',
+    displayRole: '住院医师',
+    color: 'bg-gray-500',
+    align: 'left',
+    focus: '按照“病史→查体→关键检验/影像→术前准备状态”顺序全面陈述，并明确异常指标。',
+  },
+  {
+    id: 'attending',
+    displayRole: '主治医师',
+    color: 'bg-green-500',
+    align: 'left',
+    focus: '从手术视角评估指征、术式可行性与技术难点，提出手术策略与备选方案。',
+  },
+  {
+    id: 'vice_director',
+    displayRole: '副主任医师',
+    color: 'bg-green-600',
+    align: 'left',
+    focus: '深挖潜在风险点（解剖、肿瘤特征、并发症警示），提出管理预案与术中决策要点。',
+  },
+  {
+    id: 'anesthetist',
+    displayRole: '麻醉科医师',
+    color: 'bg-red-500',
+    align: 'left',
+    focus: '评估ASA分级、气道与循环风险，给出麻醉方案、监测策略及术后复苏/ICU计划。',
+  },
+  {
+    id: 'endocrine',
+    displayRole: '内分泌科专家',
+    color: 'bg-indigo-500',
+    align: 'left',
+    focus: '围手术期内分泌或代谢管理建议，指出需动态监测或补充的激素/血糖方案。',
+  },
+  {
+    id: 'host_summary',
+    displayRole: '主持人 (神外主任)',
+    color: 'bg-blue-600',
+    align: 'right',
+    focus: '归纳各方意见，确认共识、待补充事项与下一步行动计划，明确患者沟通要点。',
+  },
+];
+
+const MDT_AGENT_SEQUENCE: AgentSpec[] = [
+  {
+    id: 'host_open',
+    displayRole: '主持人 (胃肠外科主任)',
+    color: 'bg-blue-600',
+    align: 'right',
+    focus: '介绍讨论背景与争议点，邀请影像科率先点评，提醒大家聚焦复发风险与治疗路径选择。',
+  },
+  {
+    id: 'radiology',
+    displayRole: '影像科主任',
+    color: 'bg-cyan-500',
+    align: 'left',
+    focus: '解读影像学变化，指出残余病灶、淋巴结及远处转移信号，明确影像依据与不确定性。',
+  },
+  {
+    id: 'pathology',
+    displayRole: '病理科主任',
+    color: 'bg-pink-500',
+    align: 'left',
+    focus: '分析既往病理及需要补充的取材/标志物，评价病理缓解程度及对后续治疗的影响。',
+  },
+  {
+    id: 'med_onc',
+    displayRole: '肿瘤内科主任',
+    color: 'bg-red-500',
+    align: 'left',
+    focus: '评估全身治疗策略、随访频次及保留器官方案的系统治疗配合。',
+  },
+  {
+    id: 'radiotherapy',
+    displayRole: '放疗科主任',
+    color: 'bg-purple-500',
+    align: 'left',
+    focus: '结合放疗效果讨论继续放疗或监测策略，并提示复发早期干预方案。',
+  },
+  {
+    id: 'surgeon_vice',
+    displayRole: '胃肠外科副主任',
+    color: 'bg-green-600',
+    align: 'left',
+    focus: '从手术角度比较根治术 vs. 器官保留，评估技术难度与再次手术风险。',
+  },
+  {
+    id: 'host_summary',
+    displayRole: '主持人 (胃肠外科主任)',
+    color: 'bg-blue-600',
+    align: 'right',
+    focus: '整合各专科意见，明确决策路径、随访计划与患者沟通安排。',
+  },
+];
+
+const DISCUSSION_AGENT_MAP: Record<'preop' | 'difficult_case', AgentSpec[]> = {
+  preop: PREOP_AGENT_SEQUENCE,
+  difficult_case: MDT_AGENT_SEQUENCE,
+};
+
+const CASE_CONTEXT_LIMIT = 2600;
+const DEFAULT_OPENROUTER_TITLE = 'Preoperative MDT System';
+const DEFAULT_OPENROUTER_REFERER = 'https://mdt.local/client';
+const OPENROUTER_RESPONSE_FORMAT = {
+  type: 'json_schema',
+  json_schema: {
+    name: 'mdt_agent_markdown',
+    schema: {
+      type: 'object',
+      properties: {
+        markdown: { type: 'string', description: '最终输出给医生的 Markdown 内容' }
+      },
+      required: ['markdown'],
+      additionalProperties: false,
+    },
+  },
+};
+
+const sanitizeHeaderValue = (value?: string, fallback = ''): string => {
+  if (!value) return fallback;
+  const ascii = value.replace(/[^ -~]+/g, '').trim();
+  return ascii || fallback;
+};
+
+async function openrouterChat(
+  messages: ChatMessage[],
+  options: { stream?: boolean; extra?: Record<string, any>; model?: string } = {},
+): Promise<Response> {
+  const { stream = false, extra = {}, model } = options;
   const headers: Record<string, string> = {
     'Authorization': `Bearer ${API_KEY}`,
     'Content-Type': 'application/json',
-    'X-Title': '术前多学科讨论系统',
+    'Accept': 'application/json',
   };
-  // Browsers自动设置 Referer，但 OpenRouter 推荐自定义头；可能被CORS忽略，忽略即可
-  try { headers['HTTP-Referer'] = window.location.origin; } catch {}
+  const configuredTitle = (process.env as any).OPENROUTER_APP_TITLE;
+  headers['X-Title'] = sanitizeHeaderValue(configuredTitle, DEFAULT_OPENROUTER_TITLE);
+
+  let referer = (process.env as any).OPENROUTER_REFERER;
+  try {
+    if (typeof window !== 'undefined' && window.location?.origin) {
+      referer = window.location.origin;
+    }
+  } catch {}
+  headers['X-Referer'] = sanitizeHeaderValue(referer, DEFAULT_OPENROUTER_REFERER);
 
   const body = JSON.stringify({
-    model: OPENROUTER_MODEL,
+    model: model || OPENROUTER_MODEL,
     messages,
     stream,
     temperature: 0.2,
+    include_reasoning: false,
+    tool_choice: 'none',
+    ...extra,
   });
 
   if (!API_KEY) {
@@ -45,113 +203,351 @@ async function openrouterChat(messages: ChatMessage[], stream = false): Promise<
   return resp;
 }
 
-// --- Discussion Generation ---
+const truncate = (text: string | undefined, max = CASE_CONTEXT_LIMIT): string => {
+  if (!text) return '—';
+  const clean = text.trim();
+  if (clean.length <= max) return clean;
+  return `${clean.slice(0, max)}…(后续已截断)`;
+};
 
-function getDiscussionPrompt(mode: 'preop' | 'difficult_case', inputs: Partial<PreopInputs & DifficultCaseInputs>): string {
+function buildCaseContext(mode: 'preop' | 'difficult_case', inputs: Partial<PreopInputs & DifficultCaseInputs>): string {
   if (mode === 'preop') {
-    const preopInputs = inputs as PreopInputs;
-    return `
-      角色设定:
-      你是一个由多名医生组成的医疗AI，负责模拟一场符合中国医疗情景的、有深度的术前讨论会。团队成员包括神经外科主任（主持人）、神经外科副主任医师、神经外科主治医师、住院医师、内分泌科专家、麻醉科医师。
+    const data = inputs as Partial<PreopInputs>;
+    return [
+      `首次病程记录：\n${truncate(data.progressNote)}`,
+      `术前检查及化验结果：\n${truncate(data.preopSummary)}`,
+      `拟行术式：${data.surgeryName || '—'}`,
+    ].join('\n\n');
+  }
+  const data = inputs as Partial<DifficultCaseInputs>;
+  return [
+    `首次病程记录：\n${truncate(data.progressNote)}`,
+    `病程小结：\n${truncate(data.progressSummary)}`,
+  ].join('\n\n');
+}
 
-      任务:
-      请根据以下信息，生成一份仿真的、专业的、有深度的术前讨论。讨论不应是简单的汇报，而应体现不同级别医生间的互动、提问、甚至对方案的合理质疑与完善。
+const sanitizeAgentOutput = (raw: string): string => {
+  let text = raw.trim();
+  text = text.replace(/^```(?:markdown)?/i, '').replace(/```$/i, '').trim();
+  return text;
+};
 
-      输入信息:
-      1.  **首次病程记录:** ${preopInputs.progressNote}
-      2.  **术前小结:** ${preopInputs.preopSummary}
-      3.  **拟行手术名称:** ${preopInputs.surgeryName}
+const sentenceSplit = (text: string): string[] => {
+  if (!text) return [];
+  const normalized = text
+    .replace(/\r/g, '')
+    .replace(/\n{2,}/g, '\n')
+    .trim();
+  const withPunct = normalized
+    .split(/(?<=[。！？.!?])/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  if (withPunct.length > 0) return withPunct;
+  return normalized
+    .split(/\n|；|,/)
+    .map(s => s.trim())
+    .filter(Boolean);
+};
 
-      输出要求:
-      1.  你的输出必须是流式的、newline-delimited JSON (NDJSON)。每个JSON对象代表一条发言，输出后必须跟一个换行符。
-      2.  绝对禁止将所有内容包裹在一个JSON数组 ([...]) 或Markdown代码块中。
-      3.  每个JSON对象必须包含 "role", "content", "color", "align" 字段。
-      4.  讨论过程应体现真实性：由主持人发起，低级别医生汇报病历，高级别医生和跨科室专家针对关键难点（如脑脊液漏风险、围术期激素管理）进行提问和深入剖析，最后由主持人进行全面总结。
-      5.  讨论内容必须完全基于所提供的输入信息，并进行专业的延伸。
+const extractFromReasoning = (reasoning?: string, summary?: string): string | null => {
+  const source = reasoning || summary;
+  if (!source) return null;
+  const sentences = sentenceSplit(source);
+  if (!sentences.length) return null;
+  const patterns = [
+    /(?:最终输出|最终回复|输出|回答|reply|respond|final answer)[：: ]+(.+)/i,
+    /“([^”]+)”/g,
+    /"([^"\n]+)"/g,
+  ];
+  for (const pattern of patterns) {
+    const matches = Array.from(source.matchAll(pattern));
+    if (matches.length) {
+      const candidate = matches[matches.length - 1][1].trim();
+      if (candidate) {
+        return candidate.replace(/^(?:为|是|将是)/, '').trim();
+      }
+    }
+  }
+  return sentences[sentences.length - 1];
+};
 
-      **输出格式示例 (严格遵守):**
-      {"role": "主持人 (神外主任)","content": "内容...","color": "bg-blue-600","align": "right"}
-      {"role": "住院医师","content": "内容...","color": "bg-gray-500","align": "left"}
-      {"role": "主治医师","content": "内容...","color": "bg-green-500","align": "left"}
-    `;
-  } else {
-    const difficultInputs = inputs as DifficultCaseInputs;
-    return `
-      角色设定:
-      你是一个由多名专家组成的医疗AI，负责模拟一场符合中国医疗情景的、关于复杂病例的多学科讨论（MDT）。团队成员包括胃肠外科主任（主持人）、影像科主任、放疗科主任、病理科主任、肿瘤内科主任、胃肠外科副主任。
+const extractTextFromCompletion = (completion: any): string | null => {
+  const message = completion?.choices?.[0]?.message;
+  if (!message) return null;
 
-      任务:
-      请根据以下信息，生成一场高仿真的MDT。核心要求是模拟出不同专科因专业立场不同而产生的观点碰撞（如手术根治性 vs. 器官保留生活质量），并最终通过讨论达成对患者最有利的、可能是妥协性的共识。
+  const takeFromContent = (content: unknown): string | null => {
+    if (typeof content !== 'string') return null;
+    const trimmed = content.trim();
+    if (!trimmed) return null;
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed.markdown === 'string') {
+        return parsed.markdown;
+      }
+      if (parsed && typeof parsed.answer === 'string') {
+        return parsed.answer;
+      }
+    } catch {}
+    return trimmed;
+  };
 
-      输入信息:
-      1.  **首次病程记录:** ${difficultInputs.progressNote}
-      2.  **病程小结:** ${difficultInputs.progressSummary}
+  let text = takeFromContent(message.content);
 
-      输出要求:
-      1.  你的输出必须是流式的、newline-delimited JSON (NDJSON)。每个JSON对象代表一条发言，输出后必须跟一个换行符。
-      2.  绝对禁止将所有内容包裹在一个JSON数组 ([...]) 或Markdown代码块中。
-      3.  每个JSON对象必须包含 "role", "content", "color", "align" 字段。
-      4.  讨论过程需体现MDT的精髓：例如，外科医生可能强调手术的根治性，而内科医生会从生活质量角度提出“观察等待”策略，病理科和影像科则提供关键的决策依据。
-      5.  讨论内容必须紧密围绕输入信息，引用关键概念（如 cCR, pCR, W&W），体现高水平的临床决策过程。
-      
-      **输出格式示例 (严格遵守):**
-      {"role": "主持人 (胃肠外科主任)","content": "内容...","color": "bg-blue-600","align": "right"}
-      {"role": "影像科主任","content": "内容...","color": "bg-cyan-500","align": "left"}
-      {"role": "病理科主任","content": "内容...","color": "bg-pink-500","align": "left"}
-    `;
+  if (!text) {
+    const summaryDetail = Array.isArray(message.reasoning_details)
+      ? message.reasoning_details.find((detail: any) => typeof detail?.summary === 'string')
+      : null;
+    text = extractFromReasoning(
+      typeof message.reasoning === 'string' ? message.reasoning : undefined,
+      summaryDetail?.summary,
+    ) || null;
+  }
+
+  return text && text.trim() ? text.trim() : null;
+};
+
+const pickSentences = (text: string | undefined, count: number, fallback: string): string => {
+  const sentences = sentenceSplit(text || '');
+  if (sentences.length === 0) return fallback;
+  return sentences.slice(0, count).join('');
+};
+
+const pickSentencesByKeyword = (text: string | undefined, keywords: string[], limit: number, fallback: string): string => {
+  const sentences = sentenceSplit(text || '');
+  const hits = sentences.filter(s => keywords.some(k => s.includes(k)));
+  if (hits.length === 0) return fallback;
+  return hits.slice(0, limit).join('');
+};
+
+const stripMarkdown = (text: string): string => {
+  return text
+    .replace(/\*\*?/g, '')
+    .replace(/`+/g, '')
+    .replace(/<[^>]+>/g, '')
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+    .trim();
+};
+
+const summarizeRecentDiscussion = (conversation: DiscussionMessage[], count = 3): string => {
+  if (conversation.length === 0) return '各位专家意见集中在手术指征、风险管控与围手术期管理。';
+  const recent = conversation.slice(-count).map(msg => {
+    const plain = stripMarkdown(msg.content);
+    const brief = pickSentences(plain, 1, plain.slice(0, 36));
+    return `${msg.role.split(' ')[0]}：${brief}`;
+  });
+  return recent.join('；');
+};
+
+function generateAgentTurnLocal(
+  mode: 'preop' | 'difficult_case',
+  agent: AgentSpec,
+  inputs: Partial<PreopInputs & DifficultCaseInputs>,
+  conversation: DiscussionMessage[],
+): string {
+  const surgeryName = (inputs as PreopInputs).surgeryName || '拟行手术待定';
+  const progressNote = (inputs as PreopInputs).progressNote || (inputs as DifficultCaseInputs).progressNote || '';
+  const summaryText = (inputs as PreopInputs).preopSummary || (inputs as DifficultCaseInputs).progressSummary || '';
+  const hxSummary = pickSentences(progressNote, 2, '目前病史仍需住院医师补充。');
+  const abnormal = pickSentencesByKeyword(summaryText, ['升高', '降低', '异常', '偏高', '偏低', '阳性', '风险'], 2, pickSentences(summaryText, 1, '暂无突出异常指标记载。'));
+  const management = pickSentencesByKeyword(summaryText, ['管理', '控制', '处理', '监测', '随访', '计划'], 2, '需结合指南补充围手术期管理计划。');
+
+  const hostOpen = joinParagraphs([
+    `大家好，今天讨论的病例围绕“${surgeryName}”，请各位从手术指征、危险因素和围手术期管理三个维度给出意见。`,
+    pickSentences(progressNote, 1, '请住院医师先汇报住院经过与当前状态。')
+  ]);
+
+  const hostClosing = joinParagraphs([
+    `感谢各位的深入分析。综合来看：${summarizeRecentDiscussion(conversation, 4)}。`,
+    `下一步我们将按“明确手术准备—优化风险因素—完善患者沟通”的路径推进，相关专科请落实上述行动项。`
+  ]);
+
+  const residentContent = joinParagraphs([
+    `患者入院主诉及病程概况：${hxSummary}`,
+    `辅助检查提示：${abnormal}`,
+    `目前术前准备进展：${management}`
+  ]);
+
+  const attendingContent = joinParagraphs([
+    `结合影像与查体，患者具备“${surgeryName}”指征，关键在于确保肿瘤边界与重要结构的分离面。`,
+    `预计术中难点包含：视神经/血管暴露与保护、肿瘤质地及供应血管控制。建议提前准备显微器械、止血与鞍底重建材料。`,
+    `若术中发现意外情况（如硬膜缺损、血管粘连），需预设分期或转开放策略。`
+  ]);
+
+  const viceDirectorContent = joinParagraphs([
+    `主要风险点：脑脊液漏、重要神经/血管损伤、垂体功能低下。针对“${abnormal}”等异常指标，应提前制定监测阈值。`,
+    `管理建议：术前优化血压/血糖与电解质，术中使用神经电生理监测，术后严格执行激素水平与视功能随访。`,
+    `请相关团队根据《中国神经外科围手术期管理指南（2023）》更新风险预案。`
+  ]);
+
+  const anesthetistContent = joinParagraphs([
+    `ASA 评估及麻醉策略：结合既往病史，建议采用全麻+气管插管并行有创血压、中心静脉监测。关注术中血流动力学与颅内压变化。`,
+    `重点风险：气道管理难度、应激导致的血压波动、术毕苏醒期呼吸道防护。`,
+    `措施：准备短效降压药与血管活性药物、部署多模式镇痛和ICU 备用床位，术后进行早期血气与激素复核。`
+  ]);
+
+  const endocrineContent = joinParagraphs([
+    `围手术期内分泌管理：根据当前资料需密切跟踪皮质醇、钠钾、血糖水平，必要时提前调整胰岛素及激素替代方案。`,
+    `术后重点：48-72 小时内动态复查激素谱，出现低皮质醇或尿崩表现要立即启动补充/纠正。`,
+    `建议参考《中国内分泌急诊诊治指南（2022）》和科室围术期流程，确保随访节点落实。`
+  ]);
+
+  const mdtHostOpen = joinParagraphs([
+    `本次 MDT 聚焦“${pickSentences(progressNote, 1, '局部晚期肿瘤') }”，核心议题是根治手术与器官保留策略的权衡。请影像科首先点评复查资料。`,
+    `请大家结合疗效评估、复发风险与患者生活质量做出综合判断。`
+  ]);
+
+  const mdtHostClosing = joinParagraphs([
+    `小结：${summarizeRecentDiscussion(conversation, 5)}。`,
+    `议定流程：先完善必要的再评估（如肠镜复核、影像对比），根据结果与患者充分沟通后确定根治术或观察等待，并建立严密随访表。`
+  ]);
+
+  const radiologyContent = joinParagraphs([
+    `影像复查显示：${pickSentences(summaryText, 2, '复查影像提示病灶缩小，但仍需警惕残余信号。')}`,
+    `建议：对可疑残留部位补充高分辨 MR 或功能成像，必要时建立对比模板，明确淋巴结及盆腔筋膜状态。`
+  ]);
+
+  const pathologyContent = joinParagraphs([
+    `既往病理与标志物提示：${pickSentencesByKeyword(summaryText, ['病理', '分级', 'Ki-67', '分期'], 2, '原始病理需结合追加取材确认是否达到病理缓解。')}`,
+    `建议在决策前安排肠镜多点活检及残余粘膜区取材，关注纤维化与残留癌细胞迹象。`
+  ]);
+
+  const medOncContent = joinParagraphs([
+    `系统治疗角度：患者对新辅助方案反应良好，后续可根据最终策略设定巩固化疗或观察计划。`,
+    `若选择观察等待，需建立 3 个月一次的影像+肠镜+肿瘤标志物监测，出现复发信号及时补救性治疗。`
+  ]);
+
+  const radiotherapyContent = joinParagraphs([
+    `放疗疗效评估：${pickSentencesByKeyword(summaryText, ['放疗', '剂量', '疗程', 'cCR'], 2, '当前资料显示新辅助放疗达近完全缓解表现。')}`,
+    `后续建议：进入观察通道时需强化直肠局部影像对比，一旦出现壁层增厚或结节信号，及时讨论补充放疗或转手术。`
+  ]);
+
+  const surgeonViceContent = joinParagraphs([
+    `手术策略：若进入根治术，需评估括约肌功能与盆底结构，争取保肛同时确保无瘤原则。`,
+    `若选择器官保留，则应与患者明确复发风险与补救手术难度，提前规划术式与团队。`
+  ]);
+
+  switch (agent.id) {
+    case 'host_open':
+      return mode === 'preop' ? hostOpen : mdtHostOpen;
+    case 'resident':
+      return residentContent;
+    case 'attending':
+      return attendingContent;
+    case 'vice_director':
+      return viceDirectorContent;
+    case 'anesthetist':
+      return anesthetistContent;
+    case 'endocrine':
+      return endocrineContent;
+    case 'host_summary':
+      return mode === 'preop' ? hostClosing : mdtHostClosing;
+    case 'radiology':
+      return radiologyContent;
+    case 'pathology':
+      return pathologyContent;
+    case 'med_onc':
+      return medOncContent;
+    case 'radiotherapy':
+      return radiotherapyContent;
+    case 'surgeon_vice':
+      return surgeonViceContent;
+    default:
+      return joinParagraphs([
+        '当前角色未定义专属本地推理逻辑，请人工补充。'
+      ]);
   }
 }
 
-export async function* generateDiscussionStream(mode: 'preop' | 'difficult_case', inputs: Partial<PreopInputs & DifficultCaseInputs>): AsyncGenerator<DiscussionMessage, void, unknown> {
-  const prompt = getDiscussionPrompt(mode, inputs);
-  const resp = await openrouterChat([{ role: 'user', content: prompt }], true);
+function joinParagraphs(blocks: string[]): string {
+  return blocks.filter(Boolean).map(b => b.trim()).filter(Boolean).join('\n\n');
+}
 
-  const reader = resp.body!.getReader();
-  const decoder = new TextDecoder();
-  let sseBuffer = '';
-  let textBuffer = '';
+async function generateAgentTurn(
+  mode: 'preop' | 'difficult_case',
+  agent: AgentSpec,
+  inputs: Partial<PreopInputs & DifficultCaseInputs>,
+  conversation: DiscussionMessage[],
+): Promise<string> {
+  const caseContext = buildCaseContext(mode, inputs);
+  const previous = conversation.length
+    ? conversation.map(msg => `【${msg.role}】\n${msg.content}`).join('\n\n')
+    : '（暂无讨论内容）';
 
-  while (true) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    sseBuffer += decoder.decode(value, { stream: true });
+  const systemPrompt = [
+    `你是一名临床医生，当前扮演“${agent.displayRole}”。`,
+    '请以专业、凝练而具有操作性的口吻发言，语气符合三甲医院多学科讨论会议记录要求。',
+    '回答需使用 Markdown，可包含条列强化重点，但保持临床正式语气。',
+    '避免重复上一位医生的原话，补充新的评估或决策信息。',
+    '如需提出行动项，请写明负责人或时间节点。',
+    '最终输出请写入 JSON 字段 markdown，且仅包含 Markdown 内容。',
+  ].join('\n');
 
-    // Split Server-Sent Events on double newlines
-    const events = sseBuffer.split('\n\n');
-    sseBuffer = events.pop() || '';
-    for (const ev of events) {
-      const line = ev.split('\n').find(l => l.startsWith('data:'));
-      if (!line) continue;
-      const dataStr = line.replace(/^data:\s*/, '').trim();
-      if (dataStr === '[DONE]') continue;
-      try {
-        const data = JSON.parse(dataStr);
-        const delta = data.choices?.[0]?.delta?.content || '';
-        if (delta) {
-          textBuffer += delta;
-          // Try to parse complete NDJSON lines from accumulated text
-          const lines = textBuffer.split('\n');
-          textBuffer = lines.pop() || '';
-          for (const ln of lines) {
-            const t = ln.trim().replace(/^```json/, '').replace(/```$/, '').trim();
-            if (t.startsWith('{') && t.endsWith('}')) {
-              try { yield JSON.parse(t); } catch {}
-            }
-          }
-        }
-      } catch {}
+  const userPrompt = [
+    '病例基础资料：',
+    caseContext,
+    '',
+    '当前讨论纪要：',
+    previous,
+    '',
+    `你的发言目标：${agent.focus}`,
+    '请以署名角色的第一人称完成本轮发言，长度控制在 2-4 个段落或要点。',
+    '如需引用指南或研究，请简洁指明来源或年份。',
+    '务必仅返回 JSON，不要添加额外文本或 Markdown 包裹。'
+  ].join('\n');
+
+  const requestPayload = [
+    { role: 'system', content: systemPrompt },
+    { role: 'user', content: userPrompt },
+  ];
+
+  const resp = await openrouterChat(requestPayload, { extra: { response_format: OPENROUTER_RESPONSE_FORMAT } });
+
+  const json = await resp.json();
+  let text = extractTextFromCompletion(json);
+
+  if (!text && OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
+    try {
+      const fallbackResp = await openrouterChat(requestPayload, {
+        extra: { response_format: OPENROUTER_RESPONSE_FORMAT },
+        model: OPENROUTER_FALLBACK_MODEL,
+      });
+      const fallbackJson = await fallbackResp.json();
+      text = extractTextFromCompletion(fallbackJson);
+    } catch (fallbackError) {
+      console.warn('[fallback-model-error]', fallbackError);
     }
   }
 
-  // Flush any remaining NDJSON buffered
-  const last = textBuffer.trim();
-  if (last) {
-    const maybe = last.split('\n').map(s => s.trim()).filter(Boolean);
-    for (const t of maybe) {
-      if (t.startsWith('{') && t.endsWith('}')) {
-        try { yield JSON.parse(t); } catch {}
-      }
+  if (!text) {
+    throw new Error(`Agent ${agent.id} did not return content.`);
+  }
+
+  return sanitizeAgentOutput(text);
+}
+
+export async function* generateDiscussionStream(
+  mode: 'preop' | 'difficult_case',
+  inputs: Partial<PreopInputs & DifficultCaseInputs>,
+): AsyncGenerator<DiscussionMessage, void, unknown> {
+  const agents = DISCUSSION_AGENT_MAP[mode];
+  const transcript: DiscussionMessage[] = [];
+
+  for (const agent of agents) {
+    let content: string;
+    try {
+      content = await generateAgentTurn(mode, agent, inputs, transcript);
+    } catch (error) {
+      console.warn(`[local-fallback] agent ${agent.id} using offline logic`, error);
+      content = generateAgentTurnLocal(mode, agent, inputs, transcript);
     }
+    const message: DiscussionMessage = {
+      role: agent.displayRole,
+      content,
+      color: agent.color,
+      align: agent.align,
+    };
+    transcript.push(message);
+    yield message;
   }
 }
 
@@ -179,26 +575,27 @@ export async function summarizeDiscussion(
   const modeSpec = mode === 'preop'
     ? `
 模板大纲（严格遵守）：
-# 讨论纪要（提炼版）
-## 病例摘要
-## 关键信息与检查要点
-## 手术方案与麻醉要点
-## 主要风险与防范
-## 护理与资源准备
-## 医患沟通要点
-## 初步结论
+# 推理过程
+## 患者概况
+## 异常检查结果识别
+## 术前危险因素分析与管理方案
+## 手术风险点讨论
+## 指南与资料建议
+## 综合结论
 `
     : `
 模板大纲（严格遵守）：
-# MDT讨论纪要（提炼版）
-## 病例摘要（含治疗经过）
-## 影像/病理/放疗/内科/外科 核心意见（逐项提炼）
-## 方案对比与取舍（根治性 vs 器官保留等）
+# 推理过程
+## 病例关键节点
+## 异常检查与结局指标
+## 专科风险焦点
+## 方案对比与管理路径
+## 指南与循证资料建议
 ## 共识与下一步计划
 `;
 
   const inputsText = mode === 'preop'
-    ? `首次病程记录：${(inputs as PreopInputs).progressNote}\n术前小结：${(inputs as PreopInputs).preopSummary}\n拟行手术：${(inputs as PreopInputs).surgeryName}`
+    ? `首次病程记录：${(inputs as PreopInputs).progressNote}\n术前检查及化验结果：${(inputs as PreopInputs).preopSummary}\n拟行手术：${(inputs as PreopInputs).surgeryName}`
     : `首次病程记录：${(inputs as DifficultCaseInputs).progressNote}\n病程小结：${(inputs as DifficultCaseInputs).progressSummary}`;
 
   const prompt = `${base}\n${modeSpec}\n原始输入（供参考）：\n${inputsText}\n\n原始讨论聊天记录（供提炼，不可照搬）：\n---\n${transcript}\n---\n请严格按上面的“模板大纲”生成提炼后的纪要。`;
@@ -237,11 +634,15 @@ function getFinalReportPrompt(mode: 'preop' | 'difficult_case', inputs: Partial<
 ${commonHeader}
 
 提示词正文：
-请根据以下信息生成《术前讨论记录》，内容必须符合临床病案书写规范，条理清晰，包含必要的诊断、手术指征、风险评估、对策和总结。全文使用段落，禁止任何项目符号。
+请根据以下信息生成《术前讨论记录》，内容必须符合临床病案书写规范，并严格满足下列约束：
+- 全文必须为连续叙述段落，禁止使用任何条目符号或列表。
+- 讨论发言顺序必须是：住院医师 → 主治医师 → 副主任医师 → 麻醉科医师 → 主任医师总结；每位医师单独成段，段首以加粗“姓名 + 职称发言：”署名。
+- 讨论内容需呈现“异常检查结果识别 → 危险因素分析 → 手术风险点 → 管理对策 → 指南依据”这一逻辑链条。
+- 必须体现至少三名手术科室医师（住院、主治、副主任）与一名麻醉科医师的发言。
 
 输入信息：
 首次病程记录：${preopInputs.progressNote}
-术前小结/病程小结：${preopInputs.preopSummary}
+术前检查及化验结果：${preopInputs.preopSummary}
 拟行手术名称：${preopInputs.surgeryName}
 
 （供参考的讨论要点）
@@ -250,35 +651,38 @@ ${discussionMd}
 # 术前讨论记录
 
 ## 文首信息
-请以连续语句概述科别、姓名、性别、年龄、床号、住院号、讨论时间与讨论地点。
-
-## 参加讨论者
-请按“姓名+专业技术职务”的格式，以连续语句列示：
-${participantsMd}
+以连续语句写明科别、姓名、性别、年龄、床号、住院号、讨论时间与讨论地点。
 
 ## 主持人及记录人
-以连续语句自动生成常见职务组合（如主任医师、住院医师）。
+自动补全常见职务组合（如主任医师、住院医师），使用连续语句说明。
 
-## 术前诊断
-用1–2个段落阐述明确诊断与依据（影像/实验室/体征等），可包含分度/分期。
+## 参加人员
+以连续段落列出所有参会人员，并确保包含住院医师、主治医师、副主任医师各 ≥1 名以及麻醉科医师；按年资由低到高排序。
 
-## 手术指征
-说明是否具备手术适应证，并明确禁忌症排除情况，以连贯语句写出。
-
-## 手术方案及麻醉方式
-围绕“${preopInputs.surgeryName}”展开，补充常见麻醉方式与术中关键要点，用完整段落说明。
-
-## 术前准备
-以段落形式写明检查、签字、病历讨论等常规准备及必要的资源与器械准备。
+## 病历汇报
+由住院医师第一人称概述，把【首次病程记录】【术前检查及化验结果】融合成段落，重点指出异常检验/影像/心电等指标及其意义。
 
 ## 讨论意见
-发言顺序必须严格遵循：住院医师 → 主治医师 → 副主任医师 → 麻醉科医师 → 主任医师。每位医师必须单独成段，段首以加粗“姓名+职称发言：”署名（如：“**李晨 住院医师发言：**……”），并且相邻两位医师的段落之间必须空一行以便区分。需要使用参与人员名单中的真实“姓名+职称”；若某一职称在名单中缺失，可自动生成常见中文姓名。手术科室医师的段落应分别明确：手术指征是否明确；手术方式选择及利弊（可比较 ERCP 与开腹/腹腔镜等）；手术技术难点和风险；围手术期管理重点，展开到检查指标、影像依据、操作要点与监测/用药方案等细节。麻醉科医师的段落应明确：麻醉方式比较与推荐；高龄及合并疾病对麻醉风险的影响；气道与循环管理难点；术后复苏与 ICU 需求，并细化到监测参数、常用药物与处置预案。所有内容用连续语句展开，禁止任何列表或符号。
+依序输出住院医师、主治医师、副主任医师、麻醉科医师的发言，每段必须落实：
+1. 对异常检查结果的识别与解读；
+2. 术前危险因素分析（心肺功能、年龄、合并症等）；
+3. 手术指征明确性及术式利弊比较；
+4. 预期手术难点与关键风险点；
+5. 围手术期管理措施与风险防控方案；
+麻醉科发言还需补充麻醉方式比较、气道/循环/呼吸风险、术后复苏与 ICU 需求。
+请将以上要素融合为连续段落表述，禁止使用列表或符号。
 
 ## 主持人总结发言
-由主任医师发言，以段落方式明确：主要诊断与手术指征；疑难点归纳；下一步诊疗计划（明确手术方式、风险控制、术后管理）；围术期风险提示与对策。
+由主任医师总结：
+- 明确主要诊断与手术适应证；
+- 归纳异常检查结果及患者术前危险因素；
+- 点出本次讨论的疑难点；
+- 说明下一步诊疗计划（是否手术、术式选择、风险控制路径）；
+- 明确围术期风险提示与对策；
+- 视情况补充相关指南或文献依据，强调循证来源（如《中国急性胰腺炎诊治指南》《ERCP 临床实践共识》等）。
 
 ## 签名
-主持人签字：__________________  记录者签名：__________________
+主持人签名：__________________  记录者签名：__________________
 `;
     } else {
         const difficultInputs = inputs as DifficultCaseInputs;
@@ -330,10 +734,25 @@ ${byDept}
 
 export async function generateFinalReport(mode: 'preop' | 'difficult_case', inputs: Partial<PreopInputs & DifficultCaseInputs>, discussionMd: string, participants: Attendee[] = []): Promise<string> {
     const prompt = getFinalReportPrompt(mode, inputs, discussionMd, participants);
-    const resp = await openrouterChat([{ role: 'user', content: prompt }], false);
+    const payload = [{ role: 'user', content: prompt }];
+    const resp = await openrouterChat(payload, { extra: { response_format: OPENROUTER_RESPONSE_FORMAT } });
     const json = await resp.json();
-    const text = json.choices?.[0]?.message?.content || '';
-    return String(text || '').trim();
+    let text = extractTextFromCompletion(json);
+
+    if (!text && OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
+      try {
+        const fallbackResp = await openrouterChat(payload, {
+          extra: { response_format: OPENROUTER_RESPONSE_FORMAT },
+          model: OPENROUTER_FALLBACK_MODEL,
+        });
+        const fallbackJson = await fallbackResp.json();
+        text = extractTextFromCompletion(fallbackJson);
+      } catch (fallbackError) {
+        console.warn('[final-report-fallback-error]', fallbackError);
+      }
+    }
+
+    return text ? text.trim() : '';
 }
 
 // --- Local Final Report Fallback (no network) ---
@@ -349,7 +768,7 @@ function buildParticipantsSectionLocal(participants: Attendee[], rolesInOrder: R
 
 function localPreopFinal(inputs: Partial<PreopInputs>, participants: Attendee[], summaryMd?: string): string {
   const participantsMd = buildParticipantsSectionLocal(participants, [Role.HOST, Role.SURGEON, Role.ANESTHETIST, Role.RADIOLOGIST, Role.NURSE, Role.RECORDER]);
-  return `# 术前讨论记录\n\n## 文首信息\n本次讨论由相应科室牵头，患者信息填写于此，包括姓名、性别、年龄、床号、住院号与讨论日期。\n\n## 参加讨论者\n按“姓名+专业技术职务”的格式以连续语句列示：\n${participantsMd}\n\n## 术前诊断\n根据首次病程与术前小结概述明确诊断与依据，可包含分度与分期信息。\n\n## 手术指征\n结合病情说明具备手术适应证，并明确禁忌证排除情况。\n\n## 手术方案及麻醉方式\n拟行术式为${inputs.surgeryName || '—'}，并说明常用麻醉方式与术中关键要点。\n\n## 术前准备\n以段落形式写明检查、签字、病历讨论、资源与器械准备等。\n\n## 讨论意见\n用连续语句详细展开：首先由主治医师总结病历要点；随后说明患者全身情况与重要脏器功能评价；再就术中与术后可能意外及其防范措施逐项说明；补充护理团队的管理要点与资源协调；最后记录与患者及家属沟通内容与知情同意情况。\n\n## 主持人总结发言\n以段落方式明确：临床诊断、拟行术式、手术指征及禁忌症、主要风险与应对措施，并给出围术期与随访计划。\n\n## 签名\n主持人签字：__________________  记录者签名：__________________\n`;
+  return `# 术前讨论记录\n\n## 文首信息\n本次讨论由相应科室牵头，患者信息填写于此，包括姓名、性别、年龄、床号、住院号与讨论日期。\n\n## 参加讨论者\n按“姓名+专业技术职务”的格式以连续语句列示：\n${participantsMd}\n\n## 术前诊断\n根据首次病程与术前检查及化验结果概述明确诊断与依据，可包含分度与分期信息。\n\n## 手术指征\n结合病情说明具备手术适应证，并明确禁忌证排除情况。\n\n## 手术方案及麻醉方式\n拟行术式为${inputs.surgeryName || '—'}，并说明常用麻醉方式与术中关键要点。\n\n## 术前准备\n以段落形式写明检查、签字、病历讨论、资源与器械准备等。\n\n## 讨论意见\n依照“住院医师→主治医师→副主任医师→麻醉科医师”的顺序，用连续语句依次记录各自发言，内容需涵盖：异常检查结果识别与解读、术前危险因素分析、手术指征与术式比较、预期手术难点与关键风险点、围术期管理措施与风险防控方案；麻醉科发言还要补充麻醉方式比较、气道/循环/呼吸风险及术后复苏与 ICU 需求。\n\n## 主持人总结发言\n由主任医师总结：明确主要诊断与手术适应证，归纳异常检查结果与危险因素，梳理疑难点，提出下一步诊疗计划与风险控制策略，并提示循证指南依据。\n\n## 签名\n主持人签字：__________________  记录者签名：__________________\n`;
 }
 
 function localMdtFinal(inputs: Partial<DifficultCaseInputs>, participants: Attendee[], summaryMd?: string): string {

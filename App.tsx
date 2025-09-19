@@ -3,6 +3,7 @@ import React from 'react';
 import { MemoryRouter, Routes, Route, NavLink, useLocation, Outlet } from 'react-router-dom';
 import { AdminPage } from './pages/AdminPage';
 import { QCPage } from './pages/QCPage';
+import { FreeQAPage } from './pages/FreeQAPage';
 import { GeneratorPage } from './pages/GeneratorPage';
 import { Icon } from './components/common/Icon';
 import { emitExport } from './lib/events';
@@ -72,6 +73,7 @@ const AppRoutes: React.FC = () => {
         <Route path="/preop" element={<GeneratorPage key={location.pathname} mode="preop" />} />
         <Route path="/difficult-case" element={<GeneratorPage key={location.pathname} mode="difficult_case" />} />
         <Route path="/qc" element={<QCPage />} />
+        <Route path="/qa" element={<FreeQAPage />} />
         <Route path="/admin" element={<AdminPage />} />
         <Route path="/" element={<GeneratorPage key="default-preop" mode="preop" />} />
       </Route>
@@ -99,7 +101,8 @@ const Sidebar: React.FC = () => {
   const navItems = [
     { to: '/preop', icon: 'fileSignature', label: '术前讨论' },
     { to: '/difficult-case', icon: 'users', label: 'MDT 记录' },
-    { to: '/qc', icon: 'shieldCheck', label: '质控中心' },
+    { to: '/qc', icon: 'shieldCheck', label: '病历质控' },
+    { to: '/qa', icon: 'helpCircle', label: '自由问答' },
     // { to: '/admin', icon: 'users', label: '权限管理' }, // Admin page exists but is hidden from nav for now
   ];
   
@@ -153,7 +156,8 @@ const Header: React.FC = () => {
   const getPageTitle = () => {
       if (location.pathname.startsWith('/preop')) return '术前讨论';
       if (location.pathname.startsWith('/difficult-case')) return 'MDT 记录';
-      if (location.pathname.startsWith('/qc')) return '质控中心';
+      if (location.pathname.startsWith('/qc')) return '病历质控';
+      if (location.pathname.startsWith('/qa')) return '自由问答';
       if (location.pathname.startsWith('/admin')) return '角色与权限管理';
       return '文书系统';
   }
