@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { ProxyAgent, setGlobalDispatcher } from 'undici';
 
 const scriptDir = path.dirname(decodeURIComponent(new URL(import.meta.url).pathname));
 const projectRoot = path.resolve(scriptDir, '..');
@@ -19,9 +20,43 @@ if (fs.existsSync(envFile)) {
   }
 }
 
+const pickEnv = (...keys) => {
+  for (const key of keys) {
+    const value = process.env[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return undefined;
+};
+
+const configureProxy = () => {
+  const proxyUrl = pickEnv('OPENROUTER_PROXY_URL', 'HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy', 'HTTP_PROXY', 'http_proxy');
+  if (!proxyUrl) return;
+  try {
+    const dispatcher = new ProxyAgent(proxyUrl);
+    setGlobalDispatcher(dispatcher);
+    let safeProxy = proxyUrl;
+    try {
+      const parsed = new URL(proxyUrl);
+      if (parsed.username || parsed.password) {
+        parsed.username = '';
+        parsed.password = '';
+        safeProxy = `${parsed.protocol}//${parsed.host}`;
+      }
+    } catch {}
+    console.log('ℹ️ Using proxy for OpenRouter connectivity:', safeProxy);
+  } catch (error) {
+    console.warn('⚠️ Failed to configure proxy agent:', error instanceof Error ? error.message : error);
+  }
+};
+
+configureProxy();
+
 const apiKey = process.env.OPENROUTER_API_KEY;
 const model = process.env.OPENROUTER_MODEL || 'openai/gpt-5';
-const endpoint = 'https://openrouter.ai/api/v1/chat/completions';
+const baseUrl = (pickEnv('OPENROUTER_BASE_URL') || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
+const endpoint = `${baseUrl}/chat/completions`;
 
 if (!apiKey) {
   console.error('❌ OPENROUTER_API_KEY not set.');

@@ -84,20 +84,121 @@ const AppRoutes: React.FC = () => {
 
 // --- Layout Components ---
 
-const MainLayout: React.FC = () => (
-  <div className="flex h-screen bg-gray-100 font-sans">
-    <Sidebar />
-    <div className="flex-1 flex flex-col overflow-hidden">
-      <Header />
-      <main className="flex-1 bg-gray-100 overflow-hidden min-h-0" style={{ height: 'calc(100vh - 4rem)' }}>
-        <Outlet />
-      </main>
+const useIsDesktop = (): boolean => {
+  const getIsDesktop = () => {
+    if (typeof window === 'undefined') {
+      return true;
+    }
+
+    return window.matchMedia('(min-width: 1024px)').matches;
+  };
+
+  const [isDesktop, setIsDesktop] = React.useState(getIsDesktop);
+
+  React.useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
+
+    const mediaQuery = window.matchMedia('(min-width: 1024px)');
+
+    const handleChange = (event: MediaQueryListEvent) => {
+      setIsDesktop(event.matches);
+    };
+
+    setIsDesktop(mediaQuery.matches);
+
+    if (typeof mediaQuery.addEventListener === 'function') {
+      mediaQuery.addEventListener('change', handleChange);
+      return () => mediaQuery.removeEventListener('change', handleChange);
+    }
+
+    mediaQuery.addListener(handleChange);
+    return () => mediaQuery.removeListener(handleChange);
+  }, []);
+
+  return isDesktop;
+};
+
+interface SidebarProps {
+  collapsed: boolean;
+  isDesktop: boolean;
+  isMobileOpen: boolean;
+  onCloseMobile: () => void;
+  onToggleCollapse: () => void;
+}
+
+interface HeaderProps {
+  isDesktop: boolean;
+  isSidebarCollapsed: boolean;
+  isMobileSidebarOpen: boolean;
+  onToggleSidebar: () => void;
+}
+
+const MainLayout: React.FC = () => {
+  const isDesktop = useIsDesktop();
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState(false);
+  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (isDesktop) {
+      setIsMobileSidebarOpen(false);
+      return;
+    }
+
+    setIsSidebarCollapsed(false);
+  }, [isDesktop]);
+
+  const handleSidebarToggle = () => {
+    if (isDesktop) {
+      setIsSidebarCollapsed((previous) => !previous);
+      return;
+    }
+
+    setIsMobileSidebarOpen((previous) => !previous);
+  };
+
+  const closeMobileSidebar = () => setIsMobileSidebarOpen(false);
+
+  return (
+    <div className="relative flex h-screen bg-gray-100 font-sans overflow-hidden">
+      {!isDesktop && isMobileSidebarOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 lg:hidden"
+          onClick={closeMobileSidebar}
+          aria-hidden="true"
+        />
+      )}
+      <Sidebar
+        collapsed={isSidebarCollapsed}
+        isDesktop={isDesktop}
+        isMobileOpen={isMobileSidebarOpen}
+        onCloseMobile={closeMobileSidebar}
+        onToggleCollapse={() => setIsSidebarCollapsed((previous) => !previous)}
+      />
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <Header
+          isDesktop={isDesktop}
+          isSidebarCollapsed={isSidebarCollapsed}
+          isMobileSidebarOpen={isMobileSidebarOpen}
+          onToggleSidebar={handleSidebarToggle}
+        />
+        <main className="flex-1 bg-gray-100 overflow-y-auto min-h-0" style={{ height: 'calc(100vh - 4rem)' }}>
+          <Outlet />
+        </main>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 
-const Sidebar: React.FC = () => {
+const Sidebar: React.FC<SidebarProps> = ({
+  collapsed,
+  isDesktop,
+  isMobileOpen,
+  onCloseMobile,
+  onToggleCollapse,
+}) => {
   const navItems = [
     { to: '/preop', icon: 'fileSignature', label: '术前讨论' },
     { to: '/difficult-case', icon: 'users', label: 'MDT 记录' },
@@ -108,50 +209,100 @@ const Sidebar: React.FC = () => {
   
 
   return (
-    <aside className="w-64 bg-gray-800 text-white flex flex-col flex-shrink-0">
-      <div className="h-16 flex items-center justify-center px-4 border-b border-gray-700">
-        <div className="h-10 w-10 bg-white rounded-full flex items-center justify-center mr-2 flex-shrink-0">
-          <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
-        </div>
-        <div className="ml-1">
-            <h1 className="text-base font-bold">邯郸市第一医院</h1>
+    <aside
+      className={`bg-gray-800 text-white flex flex-col flex-shrink-0 transition-all duration-300 w-64
+        ${collapsed ? 'lg:w-20' : 'lg:w-64'}
+        fixed inset-y-0 left-0 z-40 transform shadow-xl
+        ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}
+        lg:relative lg:translate-x-0 lg:shadow-none`}
+      aria-hidden={!isDesktop && !isMobileOpen}
+      role="navigation"
+    >
+      <div
+        className={`h-16 flex items-center border-b border-gray-700 px-4 ${collapsed ? 'lg:px-3 lg:justify-center' : ''}`}
+      >
+        <div className="flex items-center flex-1 min-w-0">
+          <div
+            className={`h-10 w-10 bg-white rounded-full flex items-center justify-center ${collapsed ? '' : 'mr-2'} flex-shrink-0`}
+          >
+            <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
+          </div>
+          <div className={`ml-2 ${collapsed ? 'lg:hidden' : ''}`}>
+            <h1 className="text-base font-bold leading-tight">邯郸市第一医院</h1>
             <p className="text-xs text-gray-400">文书系统</p>
+          </div>
         </div>
+        <button
+          type="button"
+          onClick={onCloseMobile}
+          className="ml-2 inline-flex items-center justify-center rounded-md p-2 text-gray-400 hover:text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-white lg:hidden"
+          aria-label="关闭导航"
+        >
+          <Icon name="x" className="h-5 w-5" />
+        </button>
       </div>
-      <nav className="flex-1 px-2 py-4 space-y-2">
+      <nav className="flex-1 px-2 py-4 space-y-2 overflow-y-auto" aria-label="主导航">
         {navItems.map((item) => (
           <NavLink
             key={item.label}
             to={item.to}
             end
+            onClick={() => {
+              if (!isDesktop) {
+                onCloseMobile();
+              }
+            }}
             className={({ isActive }) =>
-              `flex items-center px-4 py-2.5 text-sm font-medium rounded-md transition-colors ${
+              `group flex items-center rounded-md transition-colors px-4 ${
+                collapsed ? 'lg:px-3 lg:justify-center' : ''
+              } py-2.5 text-sm font-medium ${
                 isActive
                   ? 'bg-brand-blue text-white'
                   : 'text-gray-300 hover:bg-gray-700 hover:text-white'
               }`
             }
           >
-            <Icon name={item.icon as any} className="h-5 w-5 mr-3" />
-            {item.label}
+            <Icon
+              name={item.icon as any}
+              className={`h-5 w-5 ${collapsed ? '' : 'mr-3'} transition-colors`}
+            />
+            <span className={`truncate ${collapsed ? 'lg:hidden' : ''}`}>{item.label}</span>
           </NavLink>
         ))}
       </nav>
-      <div className="p-4 border-t border-gray-700">
-          <div className="flex items-center">
-              <div className="h-10 w-10 rounded-full bg-brand-green flex items-center justify-center font-bold">L</div>
-              <div className="ml-3">
-                  <p className="text-sm font-semibold">李医生</p>
-                  <p className="text-xs text-gray-400">普外科 主任医师</p>
-              </div>
+      <div className="p-4 border-t border-gray-700 mt-auto space-y-3">
+        <div className={`flex items-center ${collapsed ? 'lg:justify-center' : ''}`}>
+          <div className="h-10 w-10 rounded-full bg-brand-green flex items-center justify-center font-bold">L</div>
+          <div className={`ml-3 text-left ${collapsed ? 'lg:hidden' : ''}`}>
+            <p className="text-sm font-semibold">李医生</p>
+            <p className="text-xs text-gray-400">普外科 主任医师</p>
           </div>
+        </div>
+        {isDesktop && (
+          <button
+            type="button"
+            onClick={onToggleCollapse}
+            className="hidden lg:flex items-center justify-center w-full rounded-md border border-gray-700 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-gray-700 hover:text-white"
+            aria-label={collapsed ? '展开导航栏' : '收起导航栏'}
+          >
+            <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="h-4 w-4" />
+            <span className={`ml-2 ${collapsed ? 'lg:hidden' : ''}`}>{collapsed ? '展开导航' : '收起导航'}</span>
+          </button>
+        )}
       </div>
     </aside>
   );
 };
 
-const Header: React.FC = () => {
+const Header: React.FC<HeaderProps> = ({
+  isDesktop,
+  isSidebarCollapsed,
+  isMobileSidebarOpen,
+  onToggleSidebar,
+}) => {
   const location = useLocation();
+  const exportMenuRef = React.useRef<HTMLDivElement | null>(null);
+  const [isExportMenuOpen, setIsExportMenuOpen] = React.useState(false);
 
   const getPageTitle = () => {
       if (location.pathname.startsWith('/preop')) return '术前讨论';
@@ -164,40 +315,157 @@ const Header: React.FC = () => {
 
   const currentDate = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
+  const toggleIcon = isDesktop
+    ? (isSidebarCollapsed ? 'chevronRight' : 'chevronLeft')
+    : (isMobileSidebarOpen ? 'x' : 'menu');
+  const toggleLabel = isDesktop
+    ? (isSidebarCollapsed ? '展开导航栏' : '收起导航栏')
+    : (isMobileSidebarOpen ? '关闭导航栏' : '打开导航栏');
+
+  React.useEffect(() => {
+    if (!isExportMenuOpen) {
+      return;
+    }
+
+    const handlePointerDown = (event: MouseEvent | TouchEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target as Node)) {
+        setIsExportMenuOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    document.addEventListener('touchstart', handlePointerDown);
+
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      document.removeEventListener('touchstart', handlePointerDown);
+    };
+  }, [isExportMenuOpen]);
+
+  const handleExportMenuToggle = () => {
+    setIsExportMenuOpen((previous) => !previous);
+  };
+
+  const handleExportMenuClose = () => {
+    setIsExportMenuOpen(false);
+  };
+
+  const handleExportMenuKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'Escape') {
+      setIsExportMenuOpen(false);
+    }
+  };
+
   return (
     <header className="h-16 bg-white border-b border-gray-200 flex-shrink-0 z-10">
-        <div className="flex items-center justify-between px-6 h-full">
-            <div className="flex items-baseline space-x-4">
-                <h1 className="text-xl font-bold text-gray-800">{getPageTitle()}</h1>
-                <div className="text-sm text-gray-500">
-                    <span>病例号: HD-2025-9804</span>
-                    <span className="mx-2" aria-hidden="true">|</span>
-                    <span>{currentDate}</span>
-                </div>
+      <div className="flex items-center justify-between h-full px-4 sm:px-6">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            className="inline-flex items-center justify-center rounded-md p-2 text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            aria-label={toggleLabel}
+            aria-expanded={isDesktop ? !isSidebarCollapsed : isMobileSidebarOpen}
+          >
+            <Icon name={toggleIcon as any} className="h-5 w-5" />
+          </button>
+          <div className="min-w-0">
+            <h1 className="text-lg font-bold text-gray-800 truncate sm:text-xl">{getPageTitle()}</h1>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-500 sm:text-sm">
+              <span>病例号: HD-2025-9804</span>
+              <span className="hidden sm:inline" aria-hidden="true">|</span>
+              <span className="truncate">{currentDate}</span>
             </div>
-            <div className="flex items-center space-x-1">
-                <div className="relative group">
-                  <button title="导出文书" className="p-2 rounded-full hover:bg-gray-100 text-gray-600">
-                      <Icon name="download" className="h-5 w-5" />
-                  </button>
-                  <div className="hidden group-hover:block absolute right-0 mt-2 bg-white border rounded-md shadow-lg z-20 min-w-[140px]">
-                    <button onClick={() => emitExport('export:markdown')} className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50">导出 Markdown 文书</button>
-                    <button onClick={() => emitExport('export:word')} className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50">导出 Word 文书</button>
-                    <button onClick={() => emitExport('export:pdf')} className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50">导出/打印 PDF</button>
-                    <button onClick={() => emitExport('export:json')} className="block w-full text-left px-4 py-2 text-sm hover:bg-gray-50">导出结构化 JSON</button>
-                  </div>
-                </div>
-                 <button title="打印归档" onClick={() => emitExport('export:pdf')} className="p-2 rounded-full hover:bg-gray-100 text-gray-600">
-                    <Icon name="printer" className="h-5 w-5" />
-                </button>
-                 <button title="系统设置" className="p-2 rounded-full hover:bg-gray-100 text-gray-500">
-                    <Icon name="settings" className="h-5 w-5" />
-                </button>
-                 <button title="使用说明" className="p-2 rounded-full hover:bg-gray-100 text-gray-500">
-                    <Icon name="helpCircle" className="h-5 w-5" />
-                </button>
-            </div>
+          </div>
         </div>
+        <div className="flex items-center space-x-1 sm:space-x-2">
+          <div
+            ref={exportMenuRef}
+            className="relative"
+            onKeyDown={handleExportMenuKeyDown}
+          >
+            <button
+              title="导出文书"
+              onClick={handleExportMenuToggle}
+              aria-haspopup="menu"
+              aria-expanded={isExportMenuOpen}
+              type="button"
+              className="p-2 rounded-full hover:bg-gray-100 text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            >
+              <Icon name="download" className="h-5 w-5" />
+            </button>
+            <div
+              className={`absolute right-0 mt-2 min-w-[140px] overflow-hidden rounded-md border bg-white shadow-lg ${
+                isExportMenuOpen ? 'block' : 'hidden'
+              }`}
+              role="menu"
+            >
+              <button
+                onClick={() => emitExport('export:markdown')}
+                className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                role="menuitem"
+                onFocus={() => setIsExportMenuOpen(true)}
+                onClickCapture={handleExportMenuClose}
+                type="button"
+              >
+                导出 Markdown 文书
+              </button>
+              <button
+                onClick={() => emitExport('export:word')}
+                className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                role="menuitem"
+                onFocus={() => setIsExportMenuOpen(true)}
+                onClickCapture={handleExportMenuClose}
+                type="button"
+              >
+                导出 Word 文书
+              </button>
+              <button
+                onClick={() => emitExport('export:pdf')}
+                className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                role="menuitem"
+                onFocus={() => setIsExportMenuOpen(true)}
+                onClickCapture={handleExportMenuClose}
+                type="button"
+              >
+                导出/打印 PDF
+              </button>
+              <button
+                onClick={() => emitExport('export:json')}
+                className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+                role="menuitem"
+                onFocus={() => setIsExportMenuOpen(true)}
+                onClickCapture={handleExportMenuClose}
+                type="button"
+              >
+                导出结构化 JSON
+              </button>
+            </div>
+          </div>
+          <button
+            title="打印归档"
+            onClick={() => emitExport('export:pdf')}
+            type="button"
+            className="p-2 rounded-full hover:bg-gray-100 text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+          >
+            <Icon name="printer" className="h-5 w-5" />
+          </button>
+          <button
+            title="系统设置"
+            type="button"
+            className="p-2 rounded-full hover:bg-gray-100 text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+          >
+            <Icon name="settings" className="h-5 w-5" />
+          </button>
+          <button
+            title="使用说明"
+            type="button"
+            className="p-2 rounded-full hover:bg-gray-100 text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+          >
+            <Icon name="helpCircle" className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
     </header>
   );
 };

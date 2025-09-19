@@ -1,12 +1,13 @@
 
 import React from 'react';
 
-type IconName = 
+type IconName =
   | 'hospital' | 'clipboardList' | 'fileText' | 'shieldCheck' | 'users' | 'search'
-  | 'filter' | 'chevronDown' | 'checkCircle' | 'loader' | 'bell' | 'user' 
-  | 'edit' | 'download' | 'fileSignature' | 'check' | 'alertCircle' | 'xCircle'
-  | 'paperclip' | 'image' | 'alertTriangle' | 'settings' | 'sparkles' | 'plus' | 'trash'
-  | 'printer' | 'helpCircle' | 'play';
+  | 'filter' | 'chevronDown' | 'chevronLeft' | 'chevronRight' | 'checkCircle'
+  | 'loader' | 'bell' | 'user' | 'edit' | 'download' | 'fileSignature' | 'check'
+  | 'alertCircle' | 'xCircle' | 'paperclip' | 'image' | 'alertTriangle' | 'settings'
+  | 'sparkles' | 'plus' | 'trash' | 'printer' | 'helpCircle' | 'play' | 'menu'
+  | 'x';
 
 interface IconProps {
   name: IconName;
@@ -22,6 +23,8 @@ const ICONS: Record<IconName, React.ReactNode> = {
   search: <path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zm10 2l-4.35-4.35" />,
   filter: <path d="M22 3H2l8 9.46V19l4 2v-8.54L22 3z" />,
   chevronDown: <path d="m6 9 6 6 6-6" />,
+  chevronLeft: <path d="m15 18-6-6 6-6" />,
+  chevronRight: <path d="m9 18 6-6-6-6" />,
   checkCircle: <><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" /><path d="m9 11 3 3L22 4" /></>,
   loader: <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4m-2.83 8.48l-2.83-2.83M7.76 7.76l-2.83-2.83" />,
   bell: <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9m-4.27 13a2 2 0 0 1-3.46 0" />,
@@ -42,6 +45,8 @@ const ICONS: Record<IconName, React.ReactNode> = {
   printer: <><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" /><path d="M6 14h12v8H6z" /></>,
   helpCircle: <><path d="M12 22c5.523 0 10-4.477 10-10S17.523 2 12 2 2 6.477 2 12s4.477 10 10 10zM9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" /><path d="M12 17h.01" /></>,
   play: <path d="m5 3 14 9-14 9V3z" />,
+  menu: <><line x1="4" y1="6" x2="20" y2="6" /><line x1="4" y1="12" x2="20" y2="12" /><line x1="4" y1="18" x2="20" y2="18" /></>,
+  x: <><line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" /></>,
 };
 
 export const Icon: React.FC<IconProps> = ({ name, className = 'h-6 w-6' }) => {

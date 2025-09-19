@@ -1,4 +1,27 @@
+const { ProxyAgent } = require('undici');
+
 const ALLOWED_METHODS = ['POST', 'OPTIONS'];
+const pickEnv = (...keys) => {
+  for (const key of keys) {
+    const value = process.env[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+  return undefined;
+};
+
+const baseUrl = (pickEnv('OPENROUTER_BASE_URL') || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
+
+let proxyAgent = null;
+const proxyUrl = pickEnv('OPENROUTER_PROXY_URL', 'HTTPS_PROXY', 'https_proxy', 'ALL_PROXY', 'all_proxy', 'HTTP_PROXY', 'http_proxy');
+if (proxyUrl) {
+  try {
+    proxyAgent = new ProxyAgent(proxyUrl);
+  } catch (error) {
+    console.warn('Failed to configure proxy for OpenRouter:', error instanceof Error ? error.message : error);
+  }
+}
 
 exports.handler = async (event) => {
   if (!ALLOWED_METHODS.includes(event.httpMethod || '')) {
@@ -27,7 +50,7 @@ exports.handler = async (event) => {
   }
 
   try {
-    const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+    const response = await fetch(`${baseUrl}/chat/completions`, {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${apiKey}`,
@@ -37,6 +60,7 @@ exports.handler = async (event) => {
         'X-Referer': process.env.OPENROUTER_REFERER || (process.env.URL || ''),
       },
       body: event.body,
+      dispatcher: proxyAgent || undefined,
     });
 
     const text = await response.text();
