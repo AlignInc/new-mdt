@@ -8,9 +8,27 @@ if (!API_KEY) {
   try { console.warn('API key not set. Online AI features will be disabled until configured.'); } catch {}
 }
 
-const OPENROUTER_MODEL = (process.env as any).OPENROUTER_MODEL || 'openai/gpt-5';
-const OPENROUTER_FALLBACK_MODEL = (process.env as any).OPENROUTER_FALLBACK_MODEL || 'openai/gpt-4.1-mini';
-const OPENROUTER_BASE = 'https://openrouter.ai/api/v1';
+const readEnv = (key: string): string | undefined => {
+  if (typeof process !== 'undefined' && process?.env && typeof process.env[key] === 'string') {
+    return process.env[key];
+  }
+  try {
+    const meta = (import.meta as unknown as { env?: Record<string, string> }) || {};
+    if (meta.env && typeof meta.env[key] === 'string') {
+      return meta.env[key];
+    }
+  } catch {}
+  return undefined;
+};
+
+const sanitizeBaseUrl = (value?: string): string => {
+  if (!value) return 'https://openrouter.ai/api/v1';
+  return value.replace(/\/+$/, '');
+};
+
+const OPENROUTER_MODEL = readEnv('OPENROUTER_MODEL') || 'openai/gpt-5';
+const OPENROUTER_FALLBACK_MODEL = readEnv('OPENROUTER_FALLBACK_MODEL') || 'openai/gpt-4.1-mini';
+const OPENROUTER_BASE = sanitizeBaseUrl(readEnv('OPENROUTER_BASE_URL') || readEnv('VITE_OPENROUTER_BASE_URL'));
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
