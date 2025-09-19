@@ -84,6 +84,23 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     };
     const isDiscussionFull = generationStep === 'discussing';
 
+    const layoutClasses = useMemo(() => {
+        const classes = [
+            'grid grid-cols-1 gap-4 p-4',
+            'lg:grid-rows-[minmax(0,1fr)]',
+            'lg:min-h-[calc(100vh-4rem)] lg:h-full',
+            'overflow-visible lg:overflow-hidden'
+        ];
+
+        if (isDiscussionFull) {
+            classes.push('lg:grid-cols-1', 'lg:gap-0', 'lg:p-0');
+        } else {
+            classes.push('lg:grid-cols-2', 'lg:gap-6', 'lg:p-6');
+        }
+
+        return classes.join(' ');
+    }, [isDiscussionFull]);
+
     const handleInputChange = (field: keyof (PreopInputs & DifficultCaseInputs), value: string) => {
         setInputs(prev => ({ ...prev, [field]: value }));
     };
@@ -385,7 +402,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     };
 
     return (
-        <div className={`grid grid-cols-1 grid-rows-[minmax(0,1fr)] ${isDiscussionFull ? 'lg:grid-cols-1 gap-0 p-0' : 'lg:grid-cols-2 gap-6 p-6'} h-full overflow-hidden min-h-0 min-h-[calc(100vh-4rem)]`}>
+        <div className={layoutClasses}>
             {/* --- Left Panel: Input & Controls --- */}
             {!isDiscussionFull && (
             <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6 flex flex-col min-h-0">
@@ -427,7 +444,6 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             {/* --- Right Panel: Live Preview --- */}
             <div
               className={`${isDiscussionFull ? 'lg:col-span-1' : ''} bg-white rounded-lg shadow-md border border-gray-200 ${isDiscussionFull ? 'p-0' : 'p-1'} h-full flex flex-col min-h-0`}
-              style={isDiscussionFull ? { position: 'fixed', top: '4rem', left: '16rem', right: 0, bottom: 0, zIndex: 10 } as React.CSSProperties : undefined}
             >
                 <div className={`${isDiscussionFull ? 'p-3' : 'p-5 pb-0'} flex justify-between items-center`}>
                     <h2 className="text-xl font-bold text-gray-800">
@@ -697,17 +713,17 @@ const QCReviewView: React.FC<{
 
     return (
         <div className="p-4 h-full flex flex-col">
-            <div className="bg-gray-50 rounded-lg p-4 mb-4 border border-gray-200 grid grid-cols-12 gap-6 items-center flex-shrink-0">
-                <div className="col-span-2 flex flex-col items-center justify-center">
+            <div className="bg-gray-50 rounded-lg p-4 mb-4 border border-gray-200 grid grid-cols-1 sm:grid-cols-12 gap-4 sm:gap-6 items-center flex-shrink-0">
+                <div className="col-span-1 sm:col-span-2 flex flex-col items-center justify-center">
                     <p className="text-sm text-gray-500">综合评分</p>
                     <p className="text-5xl font-bold text-brand-blue">{result.overallScore}</p>
                     <p className="text-sm text-gray-500">/ 100</p>
                 </div>
-                <div className="col-span-6">
+                <div className="col-span-1 sm:col-span-6 w-full text-center sm:text-left">
                     <h3 className="font-bold text-gray-800">报告摘要</h3>
                     <p className="text-sm text-gray-600">{result.summary}</p>
                 </div>
-                <div className="col-span-4 flex justify-around">
+                <div className="col-span-1 sm:col-span-4 flex justify-around w-full">
                     <SeverityCount severity={FindingSeverity.CRITICAL} count={severityCounts[FindingSeverity.CRITICAL] || 0} />
                     <SeverityCount severity={FindingSeverity.MAJOR} count={severityCounts[FindingSeverity.MAJOR] || 0} />
                     <SeverityCount severity={FindingSeverity.SUGGESTION} count={severityCounts[FindingSeverity.SUGGESTION] || 0} />
@@ -728,7 +744,7 @@ const QCReviewView: React.FC<{
                 ) : <p className="text-center text-gray-500 py-6">AI质控完成，未发现明显问题。</p>}
             </div>
 
-            <div className="mt-4 grid grid-cols-2 gap-4 flex-shrink-0">
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-4 flex-shrink-0">
                 <button onClick={onGoBack} className="bg-gray-200 text-gray-700 font-bold py-3 px-4 rounded-lg hover:bg-gray-300 transition-colors">
                     返回修改
                 </button>
@@ -770,14 +786,14 @@ const ParticipantsEditor: React.FC<{ participants: Attendee[]; setParticipants: 
                 ))}
                 {participants.length === 0 && <p className="text-xs text-gray-500">尚未添加参与人员</p>}
             </div>
-            <div className="mt-3 grid grid-cols-5 gap-2">
-                <input placeholder="姓名" className="border rounded px-2 py-1 text-sm col-span-1" value={draft.name||''} onChange={e=>setDraft({...draft, name: e.target.value})} />
-                <input placeholder="科室" className="border rounded px-2 py-1 text-sm col-span-1" value={draft.department||''} onChange={e=>setDraft({...draft, department: e.target.value})} />
-                <input placeholder="职称" className="border rounded px-2 py-1 text-sm col-span-1" value={draft.title||''} onChange={e=>setDraft({...draft, title: e.target.value})} />
-                <select className="border rounded px-2 py-1 text-sm col-span-1" value={draft.role as any} onChange={e=>setDraft({...draft, role: e.target.value as Role})}>
+            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                <input placeholder="姓名" className="border rounded px-2 py-1 text-sm col-span-1 w-full" value={draft.name||''} onChange={e=>setDraft({...draft, name: e.target.value})} />
+                <input placeholder="科室" className="border rounded px-2 py-1 text-sm col-span-1 w-full" value={draft.department||''} onChange={e=>setDraft({...draft, department: e.target.value})} />
+                <input placeholder="职称" className="border rounded px-2 py-1 text-sm col-span-1 w-full" value={draft.title||''} onChange={e=>setDraft({...draft, title: e.target.value})} />
+                <select className="border rounded px-2 py-1 text-sm col-span-1 w-full sm:col-span-2 lg:col-span-1" value={draft.role as any} onChange={e=>setDraft({...draft, role: e.target.value as Role})}>
                     {Object.values(Role).map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
-                <button onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-gray-50">添加</button>
+                <button onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-gray-50 sm:col-span-2 lg:col-span-1">添加</button>
             </div>
         </div>
     );
