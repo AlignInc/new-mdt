@@ -13,6 +13,25 @@ export const ROLE_DETAILS: { [key in Role]: { color: string; bg: string; } } = {
   [Role.RECORDER]: { color: 'text-brand-gray', bg: 'bg-gray-200' },
 };
 
+export type DepartmentDictionaryItem = {
+  name: string;
+  shortcuts: string[];
+};
+
+export const DEPARTMENT_DICTIONARY: DepartmentDictionaryItem[] = [
+  { name: '普外科', shortcuts: ['pwg', 'pwai', 'wai'] },
+  { name: '神经外科', shortcuts: ['snwk', 'sjwk', 'neuro'] },
+  { name: '心外科', shortcuts: ['xwk', 'card'] },
+  { name: '麻醉科', shortcuts: ['mzk', 'anes'] },
+  { name: '放射科', shortcuts: ['fsk', 'radio'] },
+  { name: '放疗科', shortcuts: ['flk', 'rt'] },
+  { name: '肿瘤内科', shortcuts: ['zlnk', 'onco'] },
+  { name: '内分泌科', shortcuts: ['nfm', 'endo'] },
+  { name: '手术室', shortcuts: ['sss', 'ors'] },
+  { name: '病理科', shortcuts: ['blk', 'path'] },
+  { name: '病案管理科', shortcuts: ['baglk', 'mr'] },
+];
+
 export const STATUS_DETAILS: { [key in CaseStatus]: { color: string; icon: string; } } = {
     [CaseStatus.PENDING]: { color: 'text-status-pending', icon: 'bell' },
     [CaseStatus.CONVENED]: { color: 'text-blue-500', icon: 'users' },
