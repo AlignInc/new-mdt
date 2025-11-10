@@ -6,7 +6,9 @@
       "Bash(npm pkg set:*)",
       "Bash(npm test)",
       "Bash(git add:*)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(find:*)"
     ],
     "deny": [],
     "ask": []

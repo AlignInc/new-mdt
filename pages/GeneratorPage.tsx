@@ -825,7 +825,7 @@ const MarkdownEditor: React.FC<{ value: string; onChange: (value: string) => voi
 
     return (
         <div className="border border-gray-300 rounded-md h-full flex flex-col bg-white">
-            <div className="flex border-b bg-gray-50 rounded-t-md">
+            <div className="flex border-b bg-white rounded-t-md">
                 <button 
                     onClick={() => setViewMode('edit')}
                     disabled={disabled}
@@ -847,7 +847,7 @@ const MarkdownEditor: React.FC<{ value: string; onChange: (value: string) => voi
                         value={value} 
                         onChange={e => onChange(e.target.value)} 
                         disabled={disabled}
-                        className="w-full h-full p-4 resize-none border-0 focus:outline-none text-sm disabled:bg-gray-100 disabled:cursor-not-allowed"
+                        className="w-full h-full p-4 resize-none border-0 focus:outline-none text-sm disabled:bg-white disabled:cursor-not-allowed"
                     />
                 ) : (
                     <div className="p-4 prose" dangerouslySetInnerHTML={renderedHtml} />
@@ -958,7 +958,7 @@ const DiscussionView: React.FC<{
                         <button
                             type="button"
                             onClick={toggleEvidence}
-                            className="text-xs px-3 py-1.5 rounded-full border border-gray-300 text-gray-600 hover:bg-gray-50"
+                            className="text-xs px-3 py-1.5 rounded-full border border-gray-300 text-gray-600 hover:bg-white"
                         >
                             {showEvidence ? '隐藏证据' : '显示证据'}
                         </button>
@@ -975,7 +975,7 @@ const DiscussionView: React.FC<{
                                     <MarkdownEditor value={editedContent} onChange={onEdit} disabled={step === 'finalizing'} />
                                 )
                             ) : (
-                                <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-600">
+                                <div className="rounded-lg border border-dashed border-gray-300 bg-white p-4 text-sm text-gray-600">
                                     推理摘要将在讨论结束后自动生成。右侧已提前展示识别到的主病种及边界控制规则，可根据需要调整输入或补充证据。
                                 </div>
                             )}
@@ -983,7 +983,7 @@ const DiscussionView: React.FC<{
                             {editedContent && (
                                 <details className="text-xs text-gray-500">
                                     <summary className="cursor-pointer select-none">查看原始讨论记录</summary>
-                                    <div className="mt-2 max-h-48 overflow-y-auto bg-gray-50 border rounded p-2 whitespace-pre-wrap">
+                                    <div className="mt-2 max-h-48 overflow-y-auto bg-white border rounded p-2 whitespace-pre-wrap">
                                         {rawTranscript || '（无原始讨论记录）'}
                                     </div>
                                 </details>
@@ -1005,7 +1005,7 @@ const DiscussionView: React.FC<{
                         <div className="flex flex-wrap items-center gap-3 mb-3 text-sm">
                             <button
                                 onClick={onTogglePause}
-                                className="px-3 py-1.5 rounded-md border text-gray-600 hover:bg-gray-50 flex items-center"
+                                className="px-3 py-1.5 rounded-md border text-gray-600 hover:bg-white flex items-center"
                             >
                                 <Icon name={paused ? 'play' : 'loader'} className={`h-4 w-4 mr-2 ${paused ? '' : 'animate-spin'}`} />
                                 {paused ? '继续' : '暂停'}
@@ -1036,10 +1036,10 @@ const DiscussionView: React.FC<{
                         </TransitionGroup>
                         {step === 'discussing' && (
                             <div className="flex justify-start mt-4">
-                                <div className="flex items-center space-x-1 p-3 rounded-lg bg-gray-200 typing-indicator">
-                                    <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
-                                    <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
-                                    <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
+                                <div className="flex items-center space-x-1 p-3 rounded-lg bg-blue-50 typing-indicator">
+                                    <span className="h-2 w-2 bg-brand-blue rounded-full"></span>
+                                    <span className="h-2 w-2 bg-brand-blue rounded-full"></span>
+                                    <span className="h-2 w-2 bg-brand-blue rounded-full"></span>
                                 </div>
                             </div>
                         )}
@@ -1104,7 +1104,7 @@ const QCReviewView: React.FC<{ result: ComplexQCResult; onConfirm: () => void; o
 
     return (
         <div className="p-4 h-full flex flex-col">
-            <div className="bg-gray-50 rounded-lg p-4 mb-4 border border-gray-200 grid grid-cols-12 gap-6 items-center flex-shrink-0">
+            <div className="bg-white rounded-lg p-4 mb-4 border border-gray-200 grid grid-cols-12 gap-6 items-center flex-shrink-0">
                 <div className="col-span-2 flex flex-col items-center justify-center">
                     <p className="text-sm text-gray-500">综合评分</p>
                     <p className="text-5xl font-bold text-brand-blue">{result.overallScore}</p>
@@ -1121,7 +1121,7 @@ const QCReviewView: React.FC<{ result: ComplexQCResult; onConfirm: () => void; o
                 </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto space-y-2 p-2 bg-gray-100 rounded-lg">
+            <div className="flex-1 overflow-y-auto space-y-2 p-2 bg-white rounded-lg">
                 <h4 className="font-semibold px-2 text-gray-700">发现项 ({result.findings.length})</h4>
                 {result.findings.length > 0 ? result.findings.map(finding => 
                     <div key={finding.id} className="bg-white rounded-lg p-3 border shadow-sm">
@@ -1136,7 +1136,7 @@ const QCReviewView: React.FC<{ result: ComplexQCResult; onConfirm: () => void; o
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-4 flex-shrink-0">
-                <button onClick={onGoBack} className="bg-gray-200 text-gray-700 font-bold py-3 px-4 rounded-lg hover:bg-gray-300 transition-colors">
+                <button onClick={onGoBack} className="bg-white border-2 border-gray-300 text-gray-700 font-bold py-3 px-4 rounded-lg hover:bg-gray-50 transition-colors">
                     返回修改
                 </button>
                 <button onClick={onConfirm} className="bg-brand-green text-white font-bold py-3 px-4 rounded-lg hover:bg-green-600 transition-colors">
@@ -1231,7 +1231,7 @@ const ParticipantsEditor: React.FC<{
                 <select className="border rounded px-2 py-1 text-sm col-span-1" value={draft.role as any} onChange={e=>setDraft({...draft, role: e.target.value as Role})}>
                     {Object.values(Role).map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
-                <button onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-gray-50">添加</button>
+                <button onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-white">添加</button>
             </div>
             <p className="text-[11px] text-gray-500">支持输入拼音首字母（如“pwg”）快速匹配科室。</p>
         </div>
@@ -1309,7 +1309,7 @@ const DepartmentField: React.FC<DepartmentFieldProps> = ({
                             type="button"
                             onMouseDown={event => event.preventDefault()}
                             onClick={() => handleSelect(item.name)}
-                            className="flex w-full items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                            className="flex w-full items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-white"
                         >
                             <span>{item.name}</span>
                             {item.shortcuts.length > 0 && (
@@ -1346,9 +1346,9 @@ const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInput
                     <button onClick={() => setTab('progress')} className={`text-xs px-2 py-1 rounded ${tab==='progress'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>首次病程</button>
                     <button onClick={() => setTab('summary')} className={`text-xs px-2 py-1 rounded ${tab==='summary'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>{(inputs as any).preopSummary ? '检查/检验' : '病程小结'}</button>
                 </div>
-                <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制全文</button>
+                <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-white">复制全文</button>
             </div>
-            <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-gray-700 bg-gray-50 border rounded p-2">{text || '（无内容）'}</div>
+            <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-gray-700 bg-white border rounded p-2">{text || '（无内容）'}</div>
         </div>
     );
 }
@@ -1404,9 +1404,9 @@ const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; m
                     </div>
                     {current && (
                         <div className="flex items-center gap-1">
-                            <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制</button>
-                            <button onClick={() => handleExport('word')} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">导出 Word</button>
-                            <button onClick={() => handleExport('pdf')} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">导出 PDF</button>
+                            <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-white">复制</button>
+                            <button onClick={() => handleExport('word')} className="text-xs px-2 py-1 border rounded hover:bg-white">导出 Word</button>
+                            <button onClick={() => handleExport('pdf')} className="text-xs px-2 py-1 border rounded hover:bg-white">导出 PDF</button>
                         </div>
                     )}
                 </div>
@@ -1470,7 +1470,7 @@ const priorityTone: Record<'高' | '中' | '低', string> = {
 };
 
 const BlueprintCard: React.FC<{ blueprint: ReasoningBlueprint }> = ({ blueprint }) => (
-    <div className="bg-gray-50 border border-dashed rounded-lg p-4 text-sm text-gray-700 space-y-3">
+    <div className="bg-white border border-dashed rounded-lg p-4 text-sm text-gray-700 space-y-3">
         <div>
             <p className="text-xs text-gray-500">识别主病种</p>
             <p className="text-base font-semibold text-gray-800">{blueprint.primaryDisease}</p>
@@ -1503,7 +1503,7 @@ type StatusTone = 'neutral' | 'info' | 'success';
 
 const StatusBadge: React.FC<{ tone?: StatusTone; children: React.ReactNode }> = ({ tone = 'neutral', children }) => {
     const toneMap: Record<StatusTone, string> = {
-        neutral: 'bg-gray-100 text-gray-600 border-gray-200',
+        neutral: 'bg-white text-gray-600 border-gray-200',
         info: 'bg-blue-50 text-brand-blue border-blue-100',
         success: 'bg-green-50 text-green-600 border-green-100',
     };
@@ -1523,7 +1523,7 @@ const ScrollControls: React.FC<{ containerRef: React.RefObject<HTMLDivElement>; 
     };
     return (
         <div className="absolute bottom-4 right-4 flex flex-col gap-2">
-            <button onClick={() => scroll('top')} className="px-3 py-1.5 rounded-full bg-white shadow border text-xs text-gray-600 hover:bg-gray-50">返回顶部</button>
+            <button onClick={() => scroll('top')} className="px-3 py-1.5 rounded-full bg-white shadow border text-xs text-gray-600 hover:bg-white">返回顶部</button>
             <button onClick={() => scroll('bottom')} className="px-3 py-1.5 rounded-full bg-brand-blue text-white text-xs shadow hover:bg-blue-600">查看最新</button>
         </div>
     );

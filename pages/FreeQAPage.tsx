@@ -112,7 +112,7 @@ export const FreeQAPage: React.FC = () => {
                             </label>
                         </div>
                     </div>
-                    <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-gray-50">
+                    <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4 bg-white">
                         {messages.length === 0 && (
                             <p className="text-sm text-gray-500 text-center">尚未开始问答，选择模板或直接输入问题即可。</p>
                         )}
@@ -160,7 +160,7 @@ export const FreeQAPage: React.FC = () => {
                         <ContextField label="高危因素" value={context.riskFlags} onChange={value => handleContextChange('riskFlags', value)} placeholder="列出合并症与异常指标" />
                         <ContextField label="补充备注" value={context.notes} onChange={value => handleContextChange('notes', value)} placeholder="可粘贴检查/检验信息、质控要求等" multiline />
                     </div>
-                    <div className="bg-gray-50 border rounded-lg p-3 text-xs text-gray-600 flex-1 overflow-auto">
+                    <div className="bg-white border rounded-lg p-3 text-xs text-gray-600 flex-1 overflow-auto">
                         <p className="font-semibold text-gray-700 mb-1">最近对话摘要</p>
                         <pre className="whitespace-pre-wrap">{conversationSummary}</pre>
                     </div>
@@ -173,7 +173,7 @@ export const FreeQAPage: React.FC = () => {
                             <button
                                 key={item.label}
                                 onClick={() => handleTemplate(item.prompt)}
-                                className="text-xs px-3 py-1.5 rounded-full border border-gray-300 hover:bg-gray-50"
+                                className="text-xs px-3 py-1.5 rounded-full border border-gray-300 hover:bg-white"
                             >
                                 {item.label}
                             </button>

@@ -54,10 +54,46 @@ body {
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
 }
 
-/* Mobile-optimized: brighter background */
+/* Mobile-optimized: pure white background */
 @media (max-width: 768px) {
   .gradient-bg-subtle {
-    background: linear-gradient(135deg, #ffffff 0%, #f0f4f8 100%);
+    background: #ffffff !important;
+  }
+}
+
+/* Mobile bright backgrounds - new utility classes */
+.mobile-bg-white {
+  background-color: #f9fafb;
+}
+
+.mobile-bg-light {
+  background-color: #ffffff;
+}
+
+.mobile-bg-card {
+  background-color: #ffffff;
+}
+
+@media (max-width: 768px) {
+  .mobile-bg-white,
+  .mobile-bg-light,
+  .mobile-bg-card {
+    background-color: #ffffff !important;
+  }
+
+  /* Force white backgrounds on mobile for common patterns */
+  .glass {
+    background: #ffffff !important;
+    border: 1px solid rgba(229, 231, 235, 0.8);
+  }
+
+  .glass-dark {
+    background: rgba(30, 41, 59, 0.98) !important;
+  }
+
+  .glass-blue {
+    background: rgba(239, 246, 255, 1) !important;
+    border: 1px solid rgba(147, 197, 253, 0.3);
   }
 }
 
@@ -387,36 +423,43 @@ body {
     border: 1px solid rgba(59, 130, 246, 0.3);
   }
 
-  /* Override all gray backgrounds to be brighter on mobile */
-  .bg-gray-50 {
-    background-color: #fafbfc !important;
-  }
-
-  .bg-gray-100 {
-    background-color: #f6f8fa !important;
-  }
-
+  /* FORCE white/light backgrounds on ALL gray variants */
+  .bg-gray-50,
+  .bg-gray-100,
   .bg-gray-200 {
-    background-color: #e8eaed !important;
+    background-color: #ffffff !important;
   }
 
-  .bg-gray-300 {
-    background-color: #dfe1e5 !important;
+  .bg-gray-300,
+  .bg-gray-400 {
+    background-color: #f5f5f5 !important;
   }
 
-  /* Override hover states to be brighter */
-  .hover\:bg-gray-50:hover {
-    background-color: #f0f2f5 !important;
-  }
-
+  /* Override hover states */
+  .hover\:bg-gray-50:hover,
   .hover\:bg-gray-100:hover {
-    background-color: #e8eaed !important;
+    background-color: #f8f9fa !important;
   }
 
-  /* Make disabled states more visible */
+  .hover\:bg-gray-200:hover,
+  .hover\:bg-gray-300:hover {
+    background-color: #f0f0f0 !important;
+  }
+
+  /* Disabled states */
   .disabled\:bg-gray-100:disabled,
-  .disabled\:bg-gray-300:disabled {
-    background-color: #e8eaed !important;
+  .disabled\:bg-gray-300:disabled,
+  .disabled\:bg-gray-400:disabled {
+    background-color: #e5e5e5 !important;
+  }
+
+  /* Force remove any remaining gray tints */
+  [class*="bg-gray"] {
+    background-color: #ffffff !important;
+  }
+
+  [class*="bg-gray"]:not(.bg-gray-600):not(.bg-gray-700):not(.bg-gray-800):not(.bg-gray-900) {
+    background-color: #ffffff !important;
   }
 
   /* Increase touch targets to minimum 44x44px (iOS HIG) */

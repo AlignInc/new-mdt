@@ -132,7 +132,7 @@ const GlobalErrorFallback: React.FC<{
           <summary className="cursor-pointer text-sm text-gray-500 hover:text-gray-700 transition-smooth">
             查看错误详情
           </summary>
-          <div className="mt-3 p-4 bg-gray-50 rounded-lg border border-gray-200 text-xs font-mono overflow-auto max-h-40">
+          <div className="mt-3 p-4 bg-white rounded-lg border border-gray-200 text-xs font-mono overflow-auto max-h-40">
             <p className="text-red-600 font-semibold mb-2">{error.name}</p>
             <p className="text-gray-700 mb-2">{error.message}</p>
             {error.stack && (
@@ -154,7 +154,7 @@ const GlobalErrorFallback: React.FC<{
         </button>
         <button
           onClick={() => window.history.back()}
-          className="w-full bg-gray-200 text-gray-700 font-semibold py-3 px-6 rounded-xl hover:bg-gray-300 transition-smooth"
+          className="w-full bg-gray-50 text-gray-700 font-semibold py-3 px-6 rounded-xl hover:bg-gray-300 transition-smooth"
         >
           返回上一页
         </button>
@@ -189,7 +189,7 @@ const PageErrorFallback: React.FC<{
           <summary className="cursor-pointer text-xs text-gray-500 hover:text-gray-700">
             错误信息
           </summary>
-          <p className="mt-2 p-3 bg-gray-50 rounded text-xs text-gray-700 font-mono">
+          <p className="mt-2 p-3 bg-white rounded text-xs text-gray-700 font-mono">
             {error.message}
           </p>
         </details>

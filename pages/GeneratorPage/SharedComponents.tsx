@@ -23,7 +23,7 @@ export const ScanningView: React.FC<{ message: string }> = ({ message }) => (
 
 export const StatusBadge: React.FC<{ tone?: StatusTone; children: React.ReactNode }> = ({ tone = 'neutral', children }) => {
   const toneClasses = {
-    neutral: 'bg-gray-100 text-gray-700',
+    neutral: 'bg-white text-gray-700',
     info: 'bg-blue-100 text-blue-700',
     success: 'bg-green-100 text-green-700',
   };
@@ -73,7 +73,7 @@ export const MarkdownEditor: React.FC<{ value: string; onChange: (value: string)
       value={value}
       onChange={handleChange}
       disabled={disabled}
-      className="w-full h-full p-4 border rounded-lg font-mono text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 resize-none disabled:bg-gray-50 disabled:text-gray-500"
+      className="w-full h-full p-4 border rounded-lg font-mono text-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 resize-none disabled:bg-white disabled:text-gray-500"
       placeholder="在此编辑推理内容（支持 Markdown）"
     />
   );

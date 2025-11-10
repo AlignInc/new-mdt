@@ -502,7 +502,7 @@ const Header: React.FC<HeaderProps> = ({
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="inline-flex items-center justify-center rounded-md p-2 text-gray-600 hover:bg-gray-100 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            className="inline-flex items-center justify-center rounded-md p-2 text-gray-600 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
             aria-label={toggleLabel}
             aria-expanded={isDesktop ? !isSidebarCollapsed : isMobileSidebarOpen}
           >
@@ -529,7 +529,7 @@ const Header: React.FC<HeaderProps> = ({
               aria-haspopup="menu"
               aria-expanded={isExportMenuOpen}
               type="button"
-              className="p-2 rounded-full hover:bg-gray-100 text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 transition-smooth"
+              className="p-2 rounded-full hover:bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 transition-smooth"
             >
               <Icon name="download" className="h-5 w-5" />
             </button>
@@ -585,21 +585,21 @@ const Header: React.FC<HeaderProps> = ({
             title="打印"
             onClick={() => emitExport('export:pdf')}
             type="button"
-            className="p-2 rounded-full hover:bg-gray-100 text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            className="p-2 rounded-full hover:bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
           >
             <Icon name="printer" className="h-5 w-5" />
           </button>
           <button
             title="设置"
             type="button"
-            className="p-2 rounded-full hover:bg-gray-100 text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            className="p-2 rounded-full hover:bg-white text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
           >
             <Icon name="settings" className="h-5 w-5" />
           </button>
           <button
             title="帮助"
             type="button"
-            className="p-2 rounded-full hover:bg-gray-100 text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            className="p-2 rounded-full hover:bg-white text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
           >
             <Icon name="helpCircle" className="h-5 w-5" />
           </button>

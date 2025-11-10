@@ -106,8 +106,8 @@ const IdleView: React.FC<{ onStartScan: () => void, recordText: string, setRecor
             <div className="flex items-center justify-between mb-2">
                 <label htmlFor="record-input" className="text-lg font-semibold text-gray-800">待质控文书</label>
                 <div className="space-x-2">
-                    <button onClick={() => setTab('edit')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='edit'?'bg-white text-brand-blue border-brand-blue':'bg-gray-50 text-gray-600 hover:bg-white'}`}>编辑</button>
-                    <button onClick={() => setTab('preview')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='preview'?'bg-white text-brand-blue border-brand-blue':'bg-gray-50 text-gray-600 hover:bg-white'}`}>预览</button>
+                    <button onClick={() => setTab('edit')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='edit'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>编辑</button>
+                    <button onClick={() => setTab('preview')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='preview'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>预览</button>
                 </div>
             </div>
             <div className="flex-1 border rounded-lg bg-white overflow-hidden">
@@ -140,7 +140,7 @@ const ScanningView: React.FC<{ progress: number; message: string }> = ({ progres
             <Icon name="loader" className="h-12 w-12 text-brand-blue animate-spin" />
         </div>
         <h2 className="text-xl font-bold text-gray-800 mb-4">{message}</h2>
-        <div className="w-full bg-gray-200 rounded-full h-4 overflow-hidden shadow-inner">
+        <div className="w-full bg-gray-50 rounded-full h-4 overflow-hidden shadow-inner">
             <div
                 className="h-4 rounded-full transition-all duration-300 ease-linear bg-gradient-to-r from-blue-500 via-blue-600 to-brand-blue shadow-glow-blue"
                 style={{ width: `${progress}%` }}
@@ -217,8 +217,8 @@ const CompletedView: React.FC<{ result: ComplexQCResult; recordText: string; onR
                     <div className="p-4 border-b bg-white flex items-center justify-between flex-shrink-0">
                       <h3 className="text-lg font-semibold">病历原文</h3>
                       <div className="space-x-2">
-                        <button onClick={() => setView('preview')} className={`text-xs px-2 py-1 rounded border ${view==='preview'?'text-brand-blue border-brand-blue':'text-gray-600 bg-gray-50'}`}>预览</button>
-                        <button onClick={() => setView('highlight')} className={`text-xs px-2 py-1 rounded border ${view==='highlight'?'text-brand-blue border-brand-blue':'text-gray-600 bg-gray-50'}`}>定位</button>
+                        <button onClick={() => setView('preview')} className={`text-xs px-2 py-1 rounded border ${view==='preview'?'text-brand-blue border-brand-blue':'text-gray-600 bg-white'}`}>预览</button>
+                        <button onClick={() => setView('highlight')} className={`text-xs px-2 py-1 rounded border ${view==='highlight'?'text-brand-blue border-brand-blue':'text-gray-600 bg-white'}`}>定位</button>
                       </div>
                     </div>
                     <div className="p-4 overflow-y-auto">

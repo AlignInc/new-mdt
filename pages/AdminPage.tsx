@@ -29,7 +29,7 @@ export const AdminPage: React.FC = () => {
       </header>
       <div className="bg-white p-6 rounded-lg shadow-md border border-gray-200 overflow-x-auto">
         <table className="w-full text-sm text-left text-gray-500">
-          <thead className="text-xs text-gray-700 uppercase bg-gray-50">
+          <thead className="text-xs text-gray-700 uppercase bg-white">
             <tr>
               <th scope="col" className="px-6 py-3">角色</th>
               {PERMISSIONS.map(p => (
@@ -39,7 +39,7 @@ export const AdminPage: React.FC = () => {
           </thead>
           <tbody>
             {Object.entries(ROLE_PERMISSIONS).map(([role, perms]) => (
-              <tr key={role} className="bg-white border-b hover:bg-gray-50">
+              <tr key={role} className="bg-white border-b hover:bg-white">
                 <td className="px-6 py-4 font-medium text-gray-900 whitespace-nowrap">
                   <RoleBadge role={role as Role} />
                 </td>
