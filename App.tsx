@@ -367,8 +367,8 @@ const Sidebar: React.FC<SidebarProps> = ({
             <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
           </div>
           <div className={`ml-2 ${collapsed ? 'lg:hidden' : ''}`}>
-            <h1 className="text-base font-bold leading-tight">邯郸市第一医院</h1>
-            <p className="text-xs text-gray-400">文书系统</p>
+            <h1 className="text-base font-bold leading-tight text-white">邯郸市第一医院</h1>
+            <p className="text-xs text-gray-300">文书系统</p>
           </div>
         </div>
         <button
@@ -413,8 +413,8 @@ const Sidebar: React.FC<SidebarProps> = ({
         <div className={`flex items-center ${collapsed ? 'lg:justify-center' : ''}`}>
           <div className="h-10 w-10 rounded-full bg-brand-green flex items-center justify-center font-bold">L</div>
           <div className={`ml-3 text-left ${collapsed ? 'lg:hidden' : ''}`}>
-            <p className="text-sm font-semibold">李医生</p>
-            <p className="text-xs text-gray-400">普外科 主任医师</p>
+            <p className="text-sm font-semibold text-white">李医生</p>
+            <p className="text-xs text-gray-300">普外科 主任医师</p>
           </div>
         </div>
         {isDesktop && (
