@@ -54,6 +54,13 @@ body {
   background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
 }
 
+/* Mobile-optimized: brighter background */
+@media (max-width: 768px) {
+  .gradient-bg-subtle {
+    background: linear-gradient(135deg, #ffffff 0%, #f0f4f8 100%);
+  }
+}
+
 .gradient-bg-medical {
   background: linear-gradient(135deg, #e0f7fa 0%, #b2ebf2 50%, #80deea 100%);
 }
@@ -358,20 +365,26 @@ body {
 
 /* Mobile-specific optimizations */
 @media (max-width: 768px) {
-  /* Reduce glass blur for better mobile performance */
+  /* Reduce glass blur for better mobile performance and increase opacity for better readability */
   .glass {
+    background: rgba(255, 255, 255, 0.95);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.5);
   }
 
   .glass-dark {
+    background: rgba(30, 41, 59, 0.95);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.15);
   }
 
   .glass-blue {
+    background: rgba(239, 246, 255, 0.95);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+    border: 1px solid rgba(59, 130, 246, 0.3);
   }
 
   /* Increase touch targets to minimum 44x44px (iOS HIG) */
@@ -399,10 +412,21 @@ body {
     box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
   }
 
-  /* Better text sizing */
+  /* Better text sizing and contrast */
   .prose {
     font-size: 1rem;
     max-width: 100%;
+    color: #1f2937;
+  }
+
+  /* Ensure better text contrast on mobile */
+  body {
+    color: #111827;
+  }
+
+  /* Darker text for headings */
+  h1, h2, h3, h4, h5, h6 {
+    color: #0f172a !important;
   }
 
   /* Stack layouts vertically on mobile */
@@ -428,10 +452,21 @@ body {
 
 /* Small mobile devices (< 640px) */
 @media (max-width: 640px) {
-  /* Further reduce glass effects */
-  .glass,
-  .glass-dark,
+  /* Further reduce glass effects and increase opacity for better readability */
+  .glass {
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  .glass-dark {
+    background: rgba(30, 41, 59, 0.98);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
   .glass-blue {
+    background: rgba(239, 246, 255, 0.98);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
   }
@@ -441,9 +476,16 @@ body {
     font-size: 14px;
   }
 
-  /* Tighter spacing */
+  /* Tighter spacing and better contrast */
   .prose {
     font-size: 0.9rem;
+    color: #111827;
+  }
+
+  .prose h1,
+  .prose h2,
+  .prose h3 {
+    color: #0f172a;
   }
 
   /* Minimal shadows */
