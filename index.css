@@ -345,12 +345,304 @@ body {
 }
 
 /* ========================================
-   Responsive Helpers
+   Responsive Helpers & Mobile Optimizations
    ======================================== */
 
-@media (max-width: 640px) {
+/* Safe area padding for notch devices (iPhone X+) */
+@supports (padding: max(0px)) {
+  body {
+    padding-left: env(safe-area-inset-left);
+    padding-right: env(safe-area-inset-right);
+  }
+}
+
+/* Mobile-specific optimizations */
+@media (max-width: 768px) {
+  /* Reduce glass blur for better mobile performance */
   .glass {
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
+  }
+
+  .glass-dark {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  .glass-blue {
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+
+  /* Increase touch targets to minimum 44x44px (iOS HIG) */
+  button,
+  a,
+  input[type="button"],
+  input[type="submit"] {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Better font sizing for mobile readability */
+  body {
+    font-size: 16px; /* Prevents iOS zoom on input focus */
+  }
+
+  /* Optimize card spacing for mobile */
+  .card-hover:hover {
+    transform: none; /* Disable hover effects on mobile */
+  }
+
+  /* Reduce shadow complexity on mobile for performance */
+  .shadow-glow-blue,
+  .shadow-glow-green {
+    box-shadow: 0 0 10px rgba(59, 130, 246, 0.2);
+  }
+
+  /* Better text sizing */
+  .prose {
+    font-size: 1rem;
+    max-width: 100%;
+  }
+
+  /* Stack layouts vertically on mobile */
+  .mobile-stack {
+    flex-direction: column !important;
+  }
+
+  /* Hide elements on mobile */
+  .mobile-hidden {
+    display: none !important;
+  }
+
+  /* Full width on mobile */
+  .mobile-full {
+    width: 100% !important;
+  }
+
+  /* Reduce padding on mobile */
+  .mobile-compact {
+    padding: 0.75rem !important;
+  }
+}
+
+/* Small mobile devices (< 640px) */
+@media (max-width: 640px) {
+  /* Further reduce glass effects */
+  .glass,
+  .glass-dark,
+  .glass-blue {
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+  }
+
+  /* Smaller font sizes for very small screens */
+  html {
+    font-size: 14px;
+  }
+
+  /* Tighter spacing */
+  .prose {
+    font-size: 0.9rem;
+  }
+
+  /* Minimal shadows */
+  .shadow-soft {
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  }
+
+  .shadow-medium {
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  }
+
+  .shadow-strong {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+  }
+}
+
+/* ========================================
+   Touch Interaction Improvements
+   ======================================== */
+
+/* Better touch feedback */
+@media (hover: none) and (pointer: coarse) {
+  /* Touch device styles */
+  button:active,
+  a:active {
+    opacity: 0.7;
+    transform: scale(0.98);
+    transition: all 0.1s ease;
+  }
+
+  /* Remove hover effects on touch devices */
+  .card-hover:hover {
+    transform: none;
+    box-shadow: inherit;
+  }
+
+  /* Disable animations on touch devices for performance */
+  .animated-gradient {
+    animation: none;
+    background: linear-gradient(135deg, #23a6d5, #23d5ab);
+  }
+
+  /* Simpler transitions */
+  .transition-smooth {
+    transition: all 0.2s ease;
+  }
+}
+
+/* Improve touch scrolling on iOS */
+.touch-scroll {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+/* Prevent text selection on buttons/controls (better UX on mobile) */
+button,
+.no-select {
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Better input styling for mobile */
+input,
+textarea,
+select {
+  font-size: 16px; /* Prevents iOS zoom on focus */
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+}
+
+/* Remove iOS input shadows */
+input[type="text"],
+input[type="email"],
+input[type="search"],
+textarea {
+  -webkit-appearance: none;
+  -webkit-border-radius: 0;
+}
+
+/* ========================================
+   Landscape Mobile Optimizations
+   ======================================== */
+
+@media (max-width: 896px) and (orientation: landscape) {
+  /* Optimize for landscape mobile (like iPhone in landscape) */
+  .landscape-compact {
+    padding: 0.5rem !important;
+  }
+
+  /* Reduce header/footer heights in landscape */
+  header,
+  footer {
+    min-height: 48px;
+  }
+}
+
+/* ========================================
+   PWA-specific Styles
+   ======================================== */
+
+/* When running as installed PWA */
+@media (display-mode: standalone) {
+  /* Additional top padding for status bar on iOS */
+  body {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* Hide install prompts when already installed */
+  .pwa-install-prompt {
+    display: none !important;
+  }
+}
+
+/* ========================================
+   Tablet Optimizations (768px - 1024px)
+   ======================================== */
+
+@media (min-width: 768px) and (max-width: 1024px) {
+  /* Tablet-specific optimizations */
+  .glass {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+  }
+
+  /* Slightly larger touch targets for tablet */
+  button,
+  a {
+    min-height: 40px;
+    min-width: 40px;
+  }
+
+  /* Optimize sidebar width for tablet */
+  aside {
+    width: 200px;
+  }
+}
+
+/* ========================================
+   High DPI / Retina Display Optimizations
+   ======================================== */
+
+@media (-webkit-min-device-pixel-ratio: 2), (min-resolution: 192dpi) {
+  /* Optimize for retina displays */
+  .glass,
+  .glass-dark,
+  .glass-blue {
+    border-width: 0.5px;
+  }
+
+  /* Sharper shadows */
+  .shadow-soft {
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.04), 0 2px 8px rgba(0, 0, 0, 0.06);
+  }
+}
+
+/* ========================================
+   Accessibility Improvements for Mobile
+   ======================================== */
+
+/* Respect user's reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .animated-gradient {
+    animation: none;
+  }
+}
+
+/* Dark mode optimizations for mobile */
+@media (prefers-color-scheme: dark) {
+  .glass {
+    background: rgba(31, 41, 55, 0.7);
+    border-color: rgba(255, 255, 255, 0.1);
+  }
+
+  .glass-blue {
+    background: rgba(37, 99, 235, 0.1);
+    border-color: rgba(96, 165, 250, 0.2);
+  }
+
+  /* Better text contrast in dark mode */
+  .prose {
+    color: #e5e7eb;
+  }
+
+  .prose h1,
+  .prose h2,
+  .prose h3 {
+    color: #f9fafb;
   }
 }
