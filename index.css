@@ -387,6 +387,38 @@ body {
     border: 1px solid rgba(59, 130, 246, 0.3);
   }
 
+  /* Override all gray backgrounds to be brighter on mobile */
+  .bg-gray-50 {
+    background-color: #fafbfc !important;
+  }
+
+  .bg-gray-100 {
+    background-color: #f6f8fa !important;
+  }
+
+  .bg-gray-200 {
+    background-color: #e8eaed !important;
+  }
+
+  .bg-gray-300 {
+    background-color: #dfe1e5 !important;
+  }
+
+  /* Override hover states to be brighter */
+  .hover\:bg-gray-50:hover {
+    background-color: #f0f2f5 !important;
+  }
+
+  .hover\:bg-gray-100:hover {
+    background-color: #e8eaed !important;
+  }
+
+  /* Make disabled states more visible */
+  .disabled\:bg-gray-100:disabled,
+  .disabled\:bg-gray-300:disabled {
+    background-color: #e8eaed !important;
+  }
+
   /* Increase touch targets to minimum 44x44px (iOS HIG) */
   button,
   a,
@@ -471,6 +503,19 @@ body {
     -webkit-backdrop-filter: blur(6px);
   }
 
+  /* Even brighter gray backgrounds for small screens */
+  .bg-gray-50 {
+    background-color: #ffffff !important;
+  }
+
+  .bg-gray-100 {
+    background-color: #fafbfc !important;
+  }
+
+  .bg-gray-200 {
+    background-color: #f0f2f5 !important;
+  }
+
   /* Smaller font sizes for very small screens */
   html {
     font-size: 14px;
@@ -538,6 +583,27 @@ body {
 .touch-scroll {
   -webkit-overflow-scrolling: touch;
   overscroll-behavior: contain;
+}
+
+/* Mobile-specific scrollbar styling */
+@media (max-width: 768px) {
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: #f8f9fa;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: #d1d5db;
+    border-radius: 3px;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: #9ca3af;
+  }
 }
 
 /* Prevent text selection on buttons/controls (better UX on mobile) */
