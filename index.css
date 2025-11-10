@@ -804,27 +804,27 @@ textarea {
 
 /* Dark Mode - Inverted Glass Effects */
 @media (prefers-color-scheme: dark) {
+  /* 需求：在系统暗色下仍保持浅色专业背景 */
   body {
-    /* Solid, professional dark background */
-    background: #0b1220;
-    color: #f8fafc;
+    background: #fafafa;
+    color: #0f172a;
   }
 
   .glass {
-    background: #0f172a;
-    border: 1px solid #1f2937;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
-    color: #f8fafc;
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
+    color: #0f172a;
   }
 
   .glass-blue {
-    background: #1e293b;
-    border: 1px solid #334155;
-    color: #f8fafc;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    color: #0f172a;
   }
 
   .gradient-bg-subtle {
-    background: #0b1220;
+    background: linear-gradient(180deg, #fafafa 0%, #ffffff 100%);
   }
 
   /* Light text in dark mode */
