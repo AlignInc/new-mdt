@@ -19,7 +19,7 @@ View your app in AI Studio: https://ai.studio/apps/drive/1i5TODUIg-nzz8xsfCQ3gx9
 
 1. Install dependencies:
    `npm ci`
-2. Set `OPENROUTER_API_KEY` in [.env.local](.env.local) to your OpenRouter key (默认示例使用 `openai/gpt-5`，必要时会自动回退至 `OPENROUTER_FALLBACK_MODEL`)
+2. Set `OPENROUTER_API_KEY` in [.env.local](.env.local) to your OpenRouter key（默认示例使用 `baseten/fp4/openai/gpt-oss-120b`，必要时会自动回退至 `OPENROUTER_FALLBACK_MODEL`，项目中默认值为 `groq/openai/gpt-oss-120b`）
    - 若需使用代理访问，可额外设置 `OPENROUTER_PROXY_URL`（或通用的 `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`）。
    - 如部署在内网镜像或自建转发服务，可通过 `OPENROUTER_BASE_URL` 覆盖默认的 `https://openrouter.ai/api/v1`。
 3. Run the app:

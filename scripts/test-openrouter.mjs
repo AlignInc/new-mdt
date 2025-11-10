@@ -54,7 +54,7 @@ const configureProxy = () => {
 configureProxy();
 
 const apiKey = process.env.OPENROUTER_API_KEY;
-const model = process.env.OPENROUTER_MODEL || 'openai/gpt-5';
+const model = process.env.OPENROUTER_MODEL || 'baseten/fp4/openai/gpt-oss-120b';
 const baseUrl = (pickEnv('OPENROUTER_BASE_URL') || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
 const endpoint = `${baseUrl}/chat/completions`;
 
@@ -112,7 +112,7 @@ const runCheck = async (targetModel) => {
   return response.json();
 };
 
-const fallbackModel = process.env.OPENROUTER_FALLBACK_MODEL || 'openai/gpt-4.1-mini';
+const fallbackModel = process.env.OPENROUTER_FALLBACK_MODEL || 'groq/openai/gpt-oss-120b';
 
 try {
   let usedModel = model;

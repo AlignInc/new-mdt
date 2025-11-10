@@ -27,8 +27,8 @@ const sanitizeBaseUrl = (value?: string): string => {
   return value.replace(/\/+$/, '');
 };
 
-const OPENROUTER_MODEL = readEnv('OPENROUTER_MODEL') || 'openai/gpt-5';
-const OPENROUTER_FALLBACK_MODEL = readEnv('OPENROUTER_FALLBACK_MODEL') || 'openai/gpt-4.1-mini';
+const OPENROUTER_MODEL = readEnv('OPENROUTER_MODEL') || 'baseten/fp4/openai/gpt-oss-120b';
+const OPENROUTER_FALLBACK_MODEL = readEnv('OPENROUTER_FALLBACK_MODEL') || 'groq/openai/gpt-oss-120b';
 const OPENROUTER_BASE = sanitizeBaseUrl(readEnv('OPENROUTER_BASE_URL') || readEnv('VITE_OPENROUTER_BASE_URL'));
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
