@@ -16,11 +16,15 @@ import { ComplexQCResult, FindingSeverity, QCFinding, Attendee, Role } from '../
 import { bus } from '../lib/events';
 import { exportMarkdown, exportJSON, exportWordFromHtml, printHtml } from '../lib/export';
 import { MOCK_PREOP_FINAL_MD, MOCK_MDT_FINAL_MD } from '../mockFinalDocs';
+import { SectionCard } from '../components/common/SectionCard';
+import { buildReasoningBlueprint, ReasoningBlueprint } from '../lib/reasoningTemplates';
+import { DEPARTMENT_DICTIONARY, DepartmentDictionaryItem } from '../data';
 
 
 // --- Type Definitions ---
 type TemplateType = 'preop' | 'difficult_case';
 type GenerationStep = 'idle' | 'discussing' | 'editing' | 'finalizing' | 'finished';
+type ReasoningViewMode = 'concise' | 'detailed';
 
 interface PageProps {
     mode: TemplateType;
@@ -55,6 +59,8 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const [showEvidence, setShowEvidence] = useState(false);
     const [paused, setPaused] = useState(false);
     const [speed, setSpeed] = useState<0.5 | 0.75 | 1 | 1.5 | 2>(0.75);
+    const [reasoningMode, setReasoningMode] = useState<ReasoningViewMode>('concise');
+    const blueprint = useMemo<ReasoningBlueprint>(() => buildReasoningBlueprint(mode, inputs), [mode, inputs]);
     
     const computeDelay = (text: string) => {
         const n = (text || '').length;
@@ -526,38 +532,93 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     }, [inputs, mode]);
 
     const renderInputs = () => {
-        switch (mode) {
-            case 'preop':
-                return (
-                    <>
-                        <div>
-                            <label className="text-sm font-semibold text-gray-700">首次病程记录（原文）</label>
-                            <textarea value={inputs.progressNote || ''} onChange={e => handleInputChange('progressNote', e.target.value)} placeholder="粘贴完整首次病程记录，建议包含主诉、现病史、查体、辅助检查等要点。" rows={8} className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y" />
+        if (mode === 'preop') {
+            return (
+                <>
+                    <SectionCard
+                        step={1}
+                        title="病历提取"
+                        source="原始病历记录（系统提取）"
+                        description="粘贴首次病程记录，后续推理/文书共享。"
+                        defaultOpen
+                        collapsible
+                    >
+                        <textarea
+                            value={inputs.progressNote || ''}
+                            onChange={e => handleInputChange('progressNote', e.target.value)}
+                            placeholder="建议包含主诉、现病史、查体、辅助检查等要点。"
+                            rows={8}
+                            className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y"
+                        />
+                    </SectionCard>
+                    <SectionCard
+                        step={2}
+                        title="检查检验结果"
+                        source="检查检验结果（系统提取）"
+                        description="集中填入影像、实验室、功能评估及异常指标。"
+                        defaultOpen
+                        collapsible
+                    >
+                        <div className="space-y-4">
+                            <textarea
+                                value={inputs.preopSummary || ''}
+                                onChange={e => handleInputChange('preopSummary', e.target.value)}
+                                placeholder="至少涵盖影像、实验室、功能评估与危险信号。"
+                                rows={8}
+                                className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y"
+                            />
+                            <div>
+                                <label className="text-sm font-semibold text-gray-700">拟行术式</label>
+                                <input
+                                    type="text"
+                                    value={inputs.surgeryName || ''}
+                                    onChange={e => handleInputChange('surgeryName', e.target.value)}
+                                    placeholder="例如：经鼻蝶入路垂体腺瘤切除术"
+                                    className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400"
+                                />
+                            </div>
                         </div>
-                        <div>
-                            <label className="text-sm font-semibold text-gray-700">术前检查及化验结果（原文）</label>
-                            <textarea value={inputs.preopSummary || ''} onChange={e => handleInputChange('preopSummary', e.target.value)} placeholder="粘贴关键术前检查与化验结果，建议包含影像、实验室、功能评估及疑似危险信号。" rows={8} className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y" />
-                        </div>
-                        <div>
-                            <label className="text-sm font-semibold text-gray-700">拟行术式</label>
-                            <input type="text" value={inputs.surgeryName || ''} onChange={e => handleInputChange('surgeryName', e.target.value)} placeholder="例如：神经内镜下经鼻蝶入路垂体腺瘤切除术" className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400" />
-                        </div>
-                    </>
-                );
-            case 'difficult_case':
-                return (
-                    <>
-                        <div>
-                            <label className="text-sm font-semibold text-gray-700">首次病程记录（原文）</label>
-                            <textarea value={inputs.progressNote || ''} onChange={e => handleInputChange('progressNote', e.target.value)} placeholder="粘贴完整首次病程记录，建议包含现病史、相关检查与初步评估等。" rows={8} className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y" />
-                        </div>
-                        <div>
-                            <label className="text-sm font-semibold text-gray-700">病程小结（原文）</label>
-                            <textarea value={inputs.progressSummary || ''} onChange={e => handleInputChange('progressSummary', e.target.value)} placeholder="粘贴治疗经过与评估结果，建议包含影像/病理/疗效评估要点。" rows={8} className="w-full mt-2 p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y" />
-                        </div>
-                    </>
-                );
+                    </SectionCard>
+                </>
+            );
         }
+
+        return (
+            <>
+                <SectionCard
+                    step={1}
+                    title="病历提取"
+                    source="原始病历记录（系统提取）"
+                    description="粘贴首次病程，突出现病史与关键检查。"
+                    defaultOpen
+                    collapsible
+                >
+                    <textarea
+                        value={inputs.progressNote || ''}
+                        onChange={e => handleInputChange('progressNote', e.target.value)}
+                        placeholder="建议包含现病史、既往治疗和关键化验/影像。"
+                        rows={8}
+                        className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y"
+                    />
+                </SectionCard>
+                <SectionCard
+                    step={2}
+                    title="检查检验结果"
+                    source="检查检验结果（系统提取）"
+                    description="补充病程小结、疗效评估或影像更新。"
+                    defaultOpen
+                    collapsible
+                >
+                    <textarea
+                        value={(inputs as DifficultCaseInputs).progressSummary || ''}
+                        onChange={e => handleInputChange('progressSummary', e.target.value)}
+                        placeholder="粘贴治疗经过、影像/病理更新、疗效评估要点。"
+                        rows={8}
+                        className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y"
+                    />
+                </SectionCard>
+            </>
+        );
     };
 
     return (
@@ -582,7 +643,15 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                 
                 <div className="flex-1 overflow-y-auto pr-2 space-y-4 min-h-0">
                     {renderInputs()}
-                    <ParticipantsEditor participants={participants} setParticipants={setParticipants} />
+                    <SectionCard
+                        title="参与科室与角色"
+                        source="人工修订讨论（医生输入）"
+                        description="支持模糊搜索、自定义科室并留痕。"
+                        defaultOpen
+                        collapsible
+                    >
+                        <ParticipantsEditor participants={participants} setParticipants={setParticipants} />
+                    </SectionCard>
                 </div>
                 
                 <div className="pt-4 mt-auto">
@@ -601,59 +670,43 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             )}
 
             {/* --- Right Panel: Live Preview --- */}
-            <div
-              className={`${isDiscussionFull ? 'lg:col-span-1' : ''} bg-white rounded-lg shadow-md border border-gray-200 ${isDiscussionFull ? 'p-0' : 'p-1'} h-full flex flex-col min-h-0`}
-            >
-                <div className={`${isDiscussionFull ? 'p-3' : 'p-5 pb-0'} flex justify-between items-center`}>
-                    <h2 className="text-xl font-bold text-gray-800">
-                        {generationStep === 'idle' && '推理待启动'}
-                        {generationStep === 'discussing' && '讨论区'}
-                        {generationStep === 'editing' && '推理过程'}
-                        {generationStep === 'finalizing' && '推理过程 / 生成术前讨论记录...'}
-                        {generationStep === 'finished' && '推理过程'}
-                    </h2>
-                     {generationStep !== 'idle' && (
-                        <button onClick={() => resetGenerationState(true)} className="text-sm text-gray-500 hover:text-brand-blue font-semibold">
-                            重置
-                        </button>
-                    )}
-                </div>
-                <div className={`flex-1 bg-gray-50 border-t rounded-b-lg overflow-hidden ${isDiscussionFull ? 'mt-0' : 'mt-4'} min-h-0 flex flex-col`}>
-                    {(generationStep === 'discussing') && (
-                        <div className="px-4 py-2 bg-white border-b flex items-center space-x-3">
-                            <button onClick={() => setPaused(p => !p)} className="text-sm px-3 py-1.5 rounded-md border hover:bg-gray-50 flex items-center">
-                                <Icon name={paused ? 'play' as any : 'loader'} className={`h-4 w-4 mr-2 ${paused ? '' : 'animate-spin'}`} />
-                                {paused ? '继续' : '暂停'}
-                            </button>
-                            <label className="text-sm text-gray-600">倍速</label>
-                            <select value={speed} onChange={e => setSpeed(Number(e.target.value) as any)} className="text-sm border rounded px-2 py-1">
-                                <option value={0.5}>0.5x</option>
-                                <option value={0.75}>0.75x</option>
-                                <option value={1}>1x</option>
-                                <option value={1.5}>1.5x</option>
-                                <option value={2}>2x</option>
-                            </select>
-                        </div>
-                    )}
-                    {generationStep === 'idle' && <IdlePlaceholder />}
-                    {(generationStep === 'discussing' || generationStep === 'finalizing' || generationStep === 'editing' || generationStep === 'finished') && (
-                        <DiscussionView 
-                            mode={mode}
-                            messages={discussionMessages} 
-                            editedContent={editedDiscussion}
-                            onEdit={setEditedDiscussion}
-                            onGenerateRecord={handleFinalizeRecord}
-                            step={generationStep}
-                            isLoading={isLoading}
-                            showEvidence={showEvidence}
-                            toggleEvidence={() => setShowEvidence(s => !s)}
-                            inputs={inputs}
-                            rawTranscript={rawTranscript}
-                            recordContent={finalRecord || draftRecord}
-                            qcResult={qcResult}
-                        />
-                    )}
-                </div>
+            <div className={`${isDiscussionFull ? 'lg:col-span-1' : ''} bg-white rounded-lg shadow-md border border-gray-200 h-full flex flex-col min-h-0`}>
+                {generationStep === 'idle' && <IdlePlaceholder />}
+                {['discussing','editing','finalizing','finished'].includes(generationStep) && (
+                    <DiscussionView 
+                        mode={mode}
+                        messages={discussionMessages} 
+                        editedContent={editedDiscussion}
+                        onEdit={setEditedDiscussion}
+                        onGenerateRecord={handleFinalizeRecord}
+                        step={generationStep as GenerationStep}
+                        isLoading={isLoading}
+                        showEvidence={showEvidence}
+                        toggleEvidence={() => setShowEvidence(s => !s)}
+                        inputs={inputs}
+                        rawTranscript={rawTranscript}
+                        recordContent={finalRecord || draftRecord}
+                        manualRecord={editedDiscussion}
+                        reasoningMode={reasoningMode}
+                        onReasoningModeChange={setReasoningMode}
+                        blueprint={blueprint}
+                        paused={paused}
+                        onTogglePause={() => setPaused(p => !p)}
+                        speed={speed}
+                        onSpeedChange={(value) => setSpeed(value)}
+                    />
+                )}
+                {generationStep === 'qc_running' && <ScanningView message="正在进行质控校验..." />}
+                {generationStep === 'qc_review' && qcResult && (
+                    <QCReviewView
+                        result={qcResult}
+                        onConfirm={() => {
+                            setFinalRecord(draftRecord);
+                            setGenerationStep('finished');
+                        }}
+                        onGoBack={() => setGenerationStep('editing')}
+                    />
+                )}
             </div>
         </div>
     );
@@ -667,6 +720,14 @@ const IdlePlaceholder = () => (
          <Icon name="fileText" className="h-16 w-16 mb-4 text-gray-300" />
         <h3 className="font-bold text-lg">等待生成</h3>
         <p className="max-w-xs">在左侧面板完成信息填写并启动讨论后，这里将逐步呈现结构化的医疗推理过程。</p>
+    </div>
+);
+
+const ScanningView: React.FC<{ message: string }> = ({ message }) => (
+    <div className="flex flex-col items-center justify-center h-full text-center text-gray-500 p-4">
+        <Icon name="loader" className="h-16 w-16 text-brand-blue animate-spin mx-auto mb-6" />
+        <h2 className="text-xl font-bold text-gray-800 mb-4">{message}</h2>
+        <p className="text-gray-500">AI 正在对草稿进行深度分析...</p>
     </div>
 );
 
@@ -725,9 +786,9 @@ const DiscussionMessageBubble = React.forwardRef<HTMLDivElement, { message: Disc
     )
 });
 
-const DiscussionView: React.FC<{
+const DiscussionView: React.FC<{ 
     mode: TemplateType;
-    messages: DiscussionMessage[];
+    messages: DiscussionMessage[]; 
     editedContent: string;
     onEdit: (c: string) => void;
     onGenerateRecord: () => void; 
@@ -738,10 +799,22 @@ const DiscussionView: React.FC<{
     inputs: Partial<PreopInputs & DifficultCaseInputs>;
     rawTranscript: string;
     recordContent: string;
-    qcResult: ComplexQCResult | null;
-}> = ({ mode, messages, editedContent, onEdit, onGenerateRecord, step, isLoading, showEvidence, toggleEvidence, inputs, rawTranscript, recordContent, qcResult }) => {
-    const containerRef = useRef<HTMLDivElement>(null);
+    manualRecord?: string;
+    reasoningMode: ReasoningViewMode;
+    onReasoningModeChange: (mode: ReasoningViewMode) => void;
+    blueprint: ReasoningBlueprint;
+    paused: boolean;
+    onTogglePause: () => void;
+    speed: 0.5 | 0.75 | 1 | 1.5 | 2;
+    onSpeedChange: (value: 0.5 | 0.75 | 1 | 1.5 | 2) => void;
+}> = ({ mode, messages, editedContent, onEdit, onGenerateRecord, step, isLoading, showEvidence, toggleEvidence, inputs, rawTranscript, recordContent, manualRecord, reasoningMode, onReasoningModeChange, blueprint, paused, onTogglePause, speed, onSpeedChange }) => {
+    const panelRef = useRef<HTMLDivElement>(null);
+    const discussionListRef = useRef<HTMLDivElement>(null);
     const messageRefs = useRef<Map<string, React.RefObject<HTMLDivElement>>>(new Map());
+    const discussionSectionRef = useRef<HTMLDivElement>(null);
+    const summarySectionRef = useRef<HTMLDivElement>(null);
+    const prevStepRef = useRef<GenerationStep>(step);
+    const [showScrollFab, setShowScrollFab] = useState(false);
 
     messages.forEach((_, index) => {
         if (!messageRefs.current.has(String(index))) {
@@ -750,77 +823,166 @@ const DiscussionView: React.FC<{
     });
 
     useEffect(() => {
-        if (containerRef.current) {
-            containerRef.current.scrollTo({ top: containerRef.current.scrollHeight, behavior: 'smooth' });
+        if (discussionListRef.current) {
+            discussionListRef.current.scrollTo({ top: discussionListRef.current.scrollHeight, behavior: 'smooth' });
         }
     }, [messages]);
 
-    const showEditor = step === 'editing' || step === 'finalizing' || step === 'finished';
+    useEffect(() => {
+        if (!panelRef.current) return;
+        const container = panelRef.current;
+        const handleScroll = () => {
+            const threshold = container.scrollHeight - container.clientHeight - container.scrollTop;
+            setShowScrollFab(threshold > 160);
+        };
+        handleScroll();
+        container.addEventListener('scroll', handleScroll);
+        return () => container.removeEventListener('scroll', handleScroll);
+    }, []);
+
+    useEffect(() => {
+        if (step === 'discussing' && prevStepRef.current !== 'discussing' && discussionSectionRef.current) {
+            discussionSectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        const completedStates: GenerationStep[] = ['finalizing', 'qc_running', 'qc_review', 'finished'];
+        if (completedStates.includes(step) && !completedStates.includes(prevStepRef.current) && summarySectionRef.current) {
+            summarySectionRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+        prevStepRef.current = step;
+    }, [step]);
+
+    const conciseItems = useMemo(() => buildConciseList(editedContent, blueprint.numberedSequence), [editedContent, blueprint.numberedSequence]);
     const buttonLabel = mode === 'preop' ? '一键生成术前讨论记录' : '一键生成 MDT 讨论记录';
+    const disableGenerate = !editedContent || isLoading;
 
     return (
-        <div className="flex flex-col h-full p-4 min-h-0">
-            {step === 'discussing' && (
-              <div ref={containerRef} className="flex-1 overflow-y-auto pr-2 py-2 min-h-0 h-full">
-                  <TransitionGroup component="div" className="flex flex-col space-y-8">
-                      {messages.map((msg, index) => (
-                          <CSSTransition
-                              key={index}
-                              nodeRef={messageRefs.current.get(String(index))!}
-                              timeout={400}
-                              classNames="message"
-                          >
-                          <DiscussionMessageBubble ref={messageRefs.current.get(String(index))} message={msg} />
-                          </CSSTransition>
-                      ))}
-                  </TransitionGroup>
-                  <div className="flex justify-start mt-4">
-                      <div className="flex items-center space-x-1 p-3 rounded-lg bg-gray-200 typing-indicator">
-                          <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
-                          <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
-                          <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
-                      </div>
-                  </div>
-              </div>
-            )}
-
-            {showEditor && (
-                <div className="flex flex-col h-full space-y-4">
-                    <div className="flex-1 min-h-0">
-                        <div className="flex items-center justify-between mb-2">
-                          <div>
-                              <p className="text-sm text-gray-700 font-semibold">推理过程（可编辑）</p>
-                              <p className="text-xs text-gray-500">重点识别异常检查结果、术前危险因素、手术风险点与参考指南。</p>
-                          </div>
-                          <div className="flex items-center space-x-2">
-                              <details className="text-xs">
-                                <summary className="cursor-pointer select-none">查看原始讨论记录</summary>
-                                <div className="mt-2 max-h-48 overflow-y-auto bg-gray-50 border rounded p-2 text-xs whitespace-pre-wrap">
-                                    {rawTranscript || '（无原始讨论记录）'}
-                                </div>
-                              </details>
-                              <button onClick={toggleEvidence} className="text-xs px-2 py-1 rounded-md border hover:bg-gray-50">{showEvidence ? '隐藏证据面板' : '显示证据面板'}</button>
-                          </div>
-                        </div>
-                        <MarkdownEditor value={editedContent} onChange={onEdit} disabled={step === 'finalizing'} />
+        <div className="relative flex-1 flex flex-col h-full">
+            <div ref={panelRef} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+                <SectionCard
+                    step={3}
+                    title="AI 推理过程"
+                    source="AI 推理过程（模型生成）"
+                    description="模板化输出顺序：初步诊断→鉴别→检查→风险提示→干预。"
+                    defaultOpen
+                >
+                    <div className="flex flex-wrap items-center gap-2 mb-3">
+                        <ModeToggle mode={reasoningMode} onChange={onReasoningModeChange} />
+                        <button
+                            type="button"
+                            onClick={toggleEvidence}
+                            className="text-xs px-3 py-1.5 rounded-full border border-gray-300 text-gray-600 hover:bg-gray-50"
+                        >
+                            {showEvidence ? '隐藏证据面板' : '显示证据面板'}
+                        </button>
+                        <StatusBadge tone={step === 'editing' || step === 'finished' ? 'success' : step === 'discussing' ? 'info' : 'neutral'}>
+                            {step === 'editing' || step === 'finished' ? '可编辑' : step === 'discussing' ? '等待讨论结束' : '待生成'}
+                        </StatusBadge>
                     </div>
-                    {showEvidence && (
-                        <EvidencePanel inputs={inputs} />
+                    {editedContent ? (
+                        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
+                            <div className="space-y-3">
+                                {reasoningMode === 'concise' ? (
+                                    <ConciseReasoningView sequence={blueprint.numberedSequence} items={conciseItems} />
+                                ) : (
+                                    <MarkdownEditor value={editedContent} onChange={onEdit} disabled={step === 'finalizing'} />
+                                )}
+                                {showEvidence && <EvidencePanel inputs={inputs} />}
+                                <details className="text-xs text-gray-500">
+                                    <summary className="cursor-pointer select-none">查看原始讨论记录</summary>
+                                    <div className="mt-2 max-h-48 overflow-y-auto bg-gray-50 border rounded p-2 whitespace-pre-wrap">
+                                        {rawTranscript || '（无原始讨论记录）'}
+                                    </div>
+                                </details>
+                            </div>
+                            <BlueprintCard blueprint={blueprint} />
+                        </div>
+                    ) : (
+                        <p className="text-sm text-gray-500">推理将在讨论完成后自动生成。</p>
                     )}
-                    <div className="space-y-3 flex-shrink-0">
+                </SectionCard>
+
+                <SectionCard
+                    ref={discussionSectionRef}
+                    step={4}
+                    title="医师讨论"
+                    source="人工修订讨论（医生输入）"
+                    description="顺序：主持 → 专科 → 主持总结，可随时暂停与倍速。"
+                    defaultOpen
+                >
+                    {step === 'discussing' && (
+                        <div className="flex flex-wrap items-center gap-3 mb-3 text-sm">
+                            <button
+                                onClick={onTogglePause}
+                                className="px-3 py-1.5 rounded-md border text-gray-600 hover:bg-gray-50 flex items-center"
+                            >
+                                <Icon name={paused ? 'play' : 'loader'} className={`h-4 w-4 mr-2 ${paused ? '' : 'animate-spin'}`} />
+                                {paused ? '继续' : '暂停'}
+                            </button>
+                            <label className="text-gray-500">倍速</label>
+                            <select value={speed} onChange={e => onSpeedChange(Number(e.target.value) as any)} className="text-sm border rounded px-2 py-1">
+                                <option value={0.5}>0.5x</option>
+                                <option value={0.75}>0.75x</option>
+                                <option value={1}>1x</option>
+                                <option value={1.5}>1.5x</option>
+                                <option value={2}>2x</option>
+                            </select>
+                            <StatusBadge tone="info">实时生成中</StatusBadge>
+                        </div>
+                    )}
+                    <div ref={discussionListRef} className="max-h-[420px] overflow-y-auto pr-2">
+                        <TransitionGroup component="div" className="flex flex-col space-y-6">
+                            {messages.map((msg, index) => (
+                                <CSSTransition
+                                    key={index}
+                                    nodeRef={messageRefs.current.get(String(index))!}
+                                    timeout={400}
+                                    classNames="message"
+                                >
+                                    <DiscussionMessageBubble ref={messageRefs.current.get(String(index))} message={msg} />
+                                </CSSTransition>
+                            ))}
+                        </TransitionGroup>
+                        {step === 'discussing' && (
+                            <div className="flex justify-start mt-4">
+                                <div className="flex items-center space-x-1 p-3 rounded-lg bg-gray-200 typing-indicator">
+                                    <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
+                                    <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
+                                    <span className="h-2 w-2 bg-gray-600 rounded-full"></span>
+                                </div>
+                            </div>
+                        )}
+                        {!messages.length && step !== 'discussing' && (
+                            <p className="text-sm text-gray-500">尚未生成讨论内容，点击左侧“开始讨论”即可流式呈现。</p>
+                        )}
+                    </div>
+                </SectionCard>
+
+                <SectionCard
+                    ref={summarySectionRef}
+                    step={5}
+                    title="术前检查与评估"
+                    source="最终小结（归档版本）"
+                    description="按钮固定在页面底部，生成后自动滚动至此。"
+                    defaultOpen
+                >
+                    <div className="space-y-3">
                         <button
                             onClick={onGenerateRecord}
-                            disabled={isLoading}
+                            disabled={disableGenerate}
                             className="w-full flex items-center justify-center bg-brand-blue text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-600 disabled:bg-gray-300 transition-colors text-lg"
                         >
-                            {isLoading && step === 'finalizing' ? <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" /> : <Icon name="sparkles" className="h-6 w-6 mr-3" />}
+                            {isLoading && step === 'finalizing' ? (
+                                <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" />
+                            ) : (
+                                <Icon name="sparkles" className="h-6 w-6 mr-3" />
+                            )}
                             {buttonLabel}
                         </button>
-                        <RecordTemplatePreview record={recordContent} mode={mode} />
-                        {qcResult && <InlineQualityPanel result={qcResult} />}
+                        <RecordTemplatePreview record={recordContent} manualRecord={manualRecord || editedContent} mode={mode} />
                     </div>
-                </div>
-            )}
+                </SectionCard>
+            </div>
+            <ScrollControls containerRef={panelRef} visible={showScrollFab} />
         </div>
     );
 };
@@ -831,63 +993,116 @@ const SEVERITY_DETAILS: Record<FindingSeverity, { color: string; icon: any; bg: 
     [FindingSeverity.SUGGESTION]: { color: 'text-blue-700', icon: 'edit', bg: 'bg-blue-100' },
 };
 
-const InlineQualityPanel: React.FC<{ result: ComplexQCResult }> = ({ result }) => (
-    <div className="bg-white border rounded-lg p-3 space-y-2">
-        <div className="flex items-center justify-between">
-            <h4 className="font-semibold text-sm text-gray-700">AI 质控建议</h4>
-            <div className="text-right">
-                <p className="text-lg font-bold text-brand-blue leading-none">
-                    {result.overallScore}
-                    <span className="text-xs text-gray-500"> / 100</span>
-                </p>
-            </div>
+const SeverityCount: React.FC<{ severity: FindingSeverity; count: number }> = ({ severity, count }) => {
+    const details = SEVERITY_DETAILS[severity];
+    return (
+        <div className="text-center">
+            <Icon name={details.icon} className={`h-8 w-8 mx-auto ${details.color}`} />
+            <p className="text-2xl font-bold mt-1">{count}</p>
+            <p className={`text-xs font-semibold ${details.color}`}>{severity}</p>
         </div>
-        <p className="text-sm text-gray-600 leading-relaxed">{result.summary}</p>
-        <details className="text-xs bg-gray-50 border border-dashed border-gray-200 rounded-md p-2">
-            <summary className="cursor-pointer font-semibold text-gray-700">展开查看发现 ({result.findings.length})</summary>
-            <div className="mt-2 space-y-2">
-                {result.findings.length > 0 ? result.findings.map(finding => (
-                    <div key={finding.id} className="bg-white border rounded-md p-2 shadow-sm space-y-1">
-                        <div className="flex items-center text-[11px] font-semibold">
-                            <span className={`px-2 py-0.5 rounded-full ${SEVERITY_DETAILS[finding.severity].bg} ${SEVERITY_DETAILS[finding.severity].color}`}>
-                                {finding.severity}
-                            </span>
+    );
+};
+
+const QCReviewView: React.FC<{ result: ComplexQCResult; onConfirm: () => void; onGoBack: () => void; }> = ({ result, onConfirm, onGoBack }) => {
+    const severityCounts = result.findings.reduce((acc, finding) => {
+        acc[finding.severity] = (acc[finding.severity] || 0) + 1;
+        return acc;
+    }, {} as Record<FindingSeverity, number>);
+
+    return (
+        <div className="p-4 h-full flex flex-col">
+            <div className="bg-gray-50 rounded-lg p-4 mb-4 border border-gray-200 grid grid-cols-12 gap-6 items-center flex-shrink-0">
+                <div className="col-span-2 flex flex-col items-center justify-center">
+                    <p className="text-sm text-gray-500">综合评分</p>
+                    <p className="text-5xl font-bold text-brand-blue">{result.overallScore}</p>
+                    <p className="text-sm text-gray-500">/ 100</p>
+                </div>
+                <div className="col-span-6">
+                    <h3 className="font-bold text-gray-800">报告摘要</h3>
+                    <p className="text-sm text-gray-600">{result.summary}</p>
+                </div>
+                <div className="col-span-4 flex justify-around">
+                    <SeverityCount severity={FindingSeverity.CRITICAL} count={severityCounts[FindingSeverity.CRITICAL] || 0} />
+                    <SeverityCount severity={FindingSeverity.MAJOR} count={severityCounts[FindingSeverity.MAJOR] || 0} />
+                    <SeverityCount severity={FindingSeverity.SUGGESTION} count={severityCounts[FindingSeverity.SUGGESTION] || 0} />
+                </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto space-y-2 p-2 bg-gray-100 rounded-lg">
+                <h4 className="font-semibold px-2 text-gray-700">发现项 ({result.findings.length})</h4>
+                {result.findings.length > 0 ? result.findings.map(finding => 
+                    <div key={finding.id} className="bg-white rounded-lg p-3 border shadow-sm">
+                        <div className="flex items-center text-xs font-bold mb-2">
+                            <span className={`px-2 py-0.5 rounded-full ${SEVERITY_DETAILS[finding.severity].bg} ${SEVERITY_DETAILS[finding.severity].color}`}>{finding.severity}</span>
                             <span className="ml-2 text-gray-500">{finding.category}</span>
                         </div>
-                        <p className="text-sm text-gray-800 font-semibold">{finding.issue}</p>
-                        <p className="text-xs text-green-700 bg-green-50 rounded px-2 py-1 leading-relaxed">
-                            <span className="font-semibold">建议：</span>
-                            {finding.suggestion}
-                        </p>
+                        <p className="font-semibold text-sm text-gray-800 mb-2">{finding.issue}</p>
+                        <p className="text-sm text-green-800 bg-green-50 p-2 rounded-md"><span className="font-bold">建议:</span> {finding.suggestion}</p>
                     </div>
-                )) : <p className="text-center text-gray-500 py-2">AI 质控完成，未发现明显问题。</p>}
+                ) : <p className="text-center text-gray-500 py-6">AI质控完成，未发现明显问题。</p>}
             </div>
-        </details>
-    </div>
-);
 
+            <div className="mt-4 grid grid-cols-2 gap-4 flex-shrink-0">
+                <button onClick={onGoBack} className="bg-gray-200 text-gray-700 font-bold py-3 px-4 rounded-lg hover:bg-gray-300 transition-colors">
+                    返回修改
+                </button>
+                <button onClick={onConfirm} className="bg-brand-green text-white font-bold py-3 px-4 rounded-lg hover:bg-green-600 transition-colors">
+                    确认并完成
+                </button>
+            </div>
+        </div>
+    );
+};
 
-// --- Participants Editor ---
 const ParticipantsEditor: React.FC<{ participants: Attendee[]; setParticipants: (p: Attendee[]) => void; }> = ({ participants, setParticipants }) => {
     const [draft, setDraft] = useState<Partial<Attendee>>({ role: Role.SURGEON as any });
+    const [customDepartments, setCustomDepartments] = useState<string[]>([]);
+
+    const departmentPool = useMemo<DepartmentDictionaryItem[]>(() => (
+        [
+            ...DEPARTMENT_DICTIONARY,
+            ...customDepartments.map(name => ({ name, shortcuts: [] })),
+        ]
+    ), [customDepartments]);
+
+    const deptKeyword = (draft.department || '').trim().toLowerCase();
+    const suggestions = useMemo(() => {
+        if (!deptKeyword) return departmentPool.slice(0, 6);
+        return departmentPool.filter(item => 
+            item.name.includes(draft.department || '') ||
+            item.shortcuts.some(sc => sc.startsWith(deptKeyword))
+        ).slice(0, 6);
+    }, [deptKeyword, draft.department, departmentPool]);
+
+    const ensureDepartmentRegistered = (dept: string) => {
+        if (!dept) return false;
+        if (departmentPool.some(item => item.name === dept)) return true;
+        const confirmed = window.confirm('该科室不在标准列表，是否新增自定义科室？');
+        if (confirmed) {
+            setCustomDepartments(prev => [...prev, dept]);
+        }
+        return confirmed;
+    };
 
     const add = () => {
         if (!draft.name || !draft.department || !draft.title || !draft.role) return;
+        if (!ensureDepartmentRegistered(draft.department)) return;
         const newItem: Attendee = {
             userId: String(Date.now()),
-            name: draft.name!,
-            department: draft.department!,
-            title: draft.title!,
+            name: draft.name,
+            department: draft.department,
+            title: draft.title,
             role: draft.role as Role,
-        };
+        } as Attendee;
         setParticipants([...participants, newItem]);
         setDraft({ role: draft.role });
     };
+
     const remove = (id: string) => setParticipants(participants.filter(p => p.userId !== id));
 
     return (
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-3">
-            <h4 className="font-semibold text-gray-800 text-sm mb-2">参与人员</h4>
+        <div className="space-y-3">
             <div className="space-y-2 max-h-40 overflow-y-auto">
                 {participants.map(p => (
                     <div key={p.userId} className="flex items-center justify-between text-sm bg-white rounded border px-2 py-1">
@@ -897,20 +1112,36 @@ const ParticipantsEditor: React.FC<{ participants: Attendee[]; setParticipants: 
                 ))}
                 {participants.length === 0 && <p className="text-xs text-gray-500">尚未添加参与人员</p>}
             </div>
-            <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2">
-                <input placeholder="姓名" className="border rounded px-2 py-1 text-sm col-span-1 w-full" value={draft.name||''} onChange={e=>setDraft({...draft, name: e.target.value})} />
-                <input placeholder="科室" className="border rounded px-2 py-1 text-sm col-span-1 w-full" value={draft.department||''} onChange={e=>setDraft({...draft, department: e.target.value})} />
-                <input placeholder="职称" className="border rounded px-2 py-1 text-sm col-span-1 w-full" value={draft.title||''} onChange={e=>setDraft({...draft, title: e.target.value})} />
-                <select className="border rounded px-2 py-1 text-sm col-span-1 w-full sm:col-span-2 lg:col-span-1" value={draft.role as any} onChange={e=>setDraft({...draft, role: e.target.value as Role})}>
+            <div className="grid grid-cols-5 gap-2">
+                <input placeholder="姓名" className="border rounded px-2 py-1 text-sm col-span-1" value={draft.name||''} onChange={e=>setDraft({...draft, name: e.target.value})} />
+                <div className="col-span-1">
+                    <input placeholder="科室（可输拼音）" className="border rounded px-2 py-1 text-sm w-full" value={draft.department||''} onChange={e=>setDraft({...draft, department: e.target.value})} />
+                    {suggestions.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                            {suggestions.map(item => (
+                                <button
+                                    type="button"
+                                    key={item.name}
+                                    onClick={() => setDraft(d => ({ ...d, department: item.name }))}
+                                    className="px-2 py-0.5 text-[11px] border rounded-full text-gray-600 hover:bg-white"
+                                >
+                                    {item.name}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+                <input placeholder="职称" className="border rounded px-2 py-1 text-sm col-span-1" value={draft.title||''} onChange={e=>setDraft({...draft, title: e.target.value})} />
+                <select className="border rounded px-2 py-1 text-sm col-span-1" value={draft.role as any} onChange={e=>setDraft({...draft, role: e.target.value as Role})}>
                     {Object.values(Role).map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
-                <button onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-gray-50 sm:col-span-2 lg:col-span-1">添加</button>
+                <button onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-gray-50">添加</button>
             </div>
+            <p className="text-[11px] text-gray-500">支持输入拼音首字母（如“pwg”）快速匹配科室。</p>
         </div>
     );
-}
+};
 
-// --- Evidence Panel ---
 const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInputs> }> = ({ inputs }) => {
     const [tab, setTab] = useState<'progress' | 'summary'>('progress');
     const text = tab === 'progress' ? (inputs.progressNote || '') : ((inputs as any).preopSummary || (inputs as any).progressSummary || '');
@@ -932,24 +1163,156 @@ const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInput
     );
 }
 
-const RecordTemplatePreview: React.FC<{ record: string; mode: TemplateType }> = ({ record, mode }) => {
-    const rendered = useMemo(() => ({ __html: marked.parse(record || '') as string }), [record]);
+const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; mode: TemplateType }> = ({ record, manualRecord, mode }) => {
+    const [tab, setTab] = useState<'ai' | 'manual'>('ai');
+    const aiRendered = useMemo(() => ({ __html: marked.parse(record || '') as string }), [record]);
+    const manualRendered = useMemo(() => ({ __html: marked.parse(manualRecord || '') as string }), [manualRecord]);
+    const current = tab === 'ai' ? record : manualRecord;
+    const rendered = tab === 'ai' ? aiRendered : manualRendered;
+
     const copy = async () => {
-        if (!record) return;
-        try { await navigator.clipboard.writeText(record); } catch {}
+        if (!current) return;
+        try { await navigator.clipboard.writeText(current); } catch {}
     };
     const title = mode === 'preop' ? '术前讨论记录模版预览' : 'MDT 讨论记录模版预览';
     return (
         <div className="bg-white border rounded-lg p-3">
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <h4 className="font-semibold text-sm text-gray-700">{title}</h4>
-                {record && <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制 Markdown</button>}
+                <div className="flex items-center gap-2">
+                    <div className="inline-flex text-xs rounded-full border overflow-hidden">
+                        <button
+                            type="button"
+                            onClick={() => setTab('ai')}
+                            className={`px-3 py-1.5 ${tab === 'ai' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}
+                        >
+                            AI 生成
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => setTab('manual')}
+                            className={`px-3 py-1.5 ${tab === 'manual' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}
+                        >
+                            人工修订
+                        </button>
+                    </div>
+                    {current && <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制当前版本</button>}
+                </div>
             </div>
-            {record ? (
+            {current ? (
                 <div className="max-h-64 overflow-y-auto prose prose-sm max-w-full" dangerouslySetInnerHTML={rendered} />
             ) : (
-                <p className="text-xs text-gray-500">点击上方按钮后将在此处展示最新模版内容。</p>
+                <p className="text-xs text-gray-500">点击一键生成或手动编辑推理后，可在此处查看并复制对应版本。</p>
             )}
+        </div>
+    );
+};
+
+const ModeToggle: React.FC<{ mode: ReasoningViewMode; onChange: (mode: ReasoningViewMode) => void }> = ({ mode, onChange }) => (
+    <div className="inline-flex text-xs rounded-full border overflow-hidden">
+        <button onClick={() => onChange('concise')} className={`px-3 py-1.5 ${mode === 'concise' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>条理化模式</button>
+        <button onClick={() => onChange('detailed')} className={`px-3 py-1.5 ${mode === 'detailed' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>详版模式</button>
+    </div>
+);
+
+const ConciseReasoningView: React.FC<{ sequence: string[]; items: string[] }> = ({ sequence, items }) => (
+    <ol className="space-y-2">
+        {(sequence.length ? sequence : ['①', '②', '③', '④', '⑤']).map((label, index) => (
+            <li key={label} className="text-sm text-gray-700 flex gap-2">
+                <span className="font-semibold text-brand-blue">{label}</span>
+                <span className="flex-1">{items[index] || '—'}</span>
+            </li>
+        ))}
+    </ol>
+);
+
+const buildConciseList = (markdown: string, sequence: string[]): string[] => {
+    if (!markdown) return sequence.map(() => '—');
+    const lines = markdown.split('\n');
+    const results: string[] = [];
+    let currentHeading = '';
+    for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (line.startsWith('#')) {
+            currentHeading = line.replace(/^#+\s*/, '');
+            continue;
+        }
+        if (/^[-*]/.test(line)) {
+            results.push(`${currentHeading ? `${currentHeading}：` : ''}${line.replace(/^[-*]\s*/, '')}`);
+        } else if (line.length > 8) {
+            results.push(`${currentHeading ? `${currentHeading}：` : ''}${line}`);
+        }
+        if (results.length >= sequence.length) break;
+    }
+    while (results.length < sequence.length) {
+        results.push('—');
+    }
+    return results;
+};
+
+const priorityTone: Record<'高' | '中' | '低', string> = {
+    高: 'text-red-600',
+    中: 'text-yellow-600',
+    低: 'text-gray-500',
+};
+
+const BlueprintCard: React.FC<{ blueprint: ReasoningBlueprint }> = ({ blueprint }) => (
+    <div className="bg-gray-50 border border-dashed rounded-lg p-4 text-sm text-gray-700 space-y-3">
+        <div>
+            <p className="text-xs text-gray-500">识别主病种</p>
+            <p className="text-base font-semibold text-gray-800">{blueprint.primaryDisease}</p>
+        </div>
+        <div>
+            <p className="text-xs text-gray-500 mb-1">边界控制提醒</p>
+            <ul className="text-xs text-gray-600 space-y-1 list-disc list-inside">
+                {blueprint.boundaryNotes.map((note, idx) => <li key={idx}>{note}</li>)}
+            </ul>
+        </div>
+        <div>
+            <p className="text-xs text-gray-500 mb-1">优先级检查列表</p>
+            <div className="space-y-2">
+                {blueprint.checklist.map(item => (
+                    <div key={item.title} className="bg-white border rounded-lg p-3">
+                        <div className="flex items-center justify-between text-xs font-semibold">
+                            <span>{item.title}</span>
+                            <span className={priorityTone[item.priority]}>{item.priority}</span>
+                        </div>
+                        <p className="text-xs text-gray-600 mt-1">{item.detail}</p>
+                        <p className="text-[11px] text-gray-500 mt-1">{item.suggestions.join(' / ')}</p>
+                    </div>
+                ))}
+            </div>
+        </div>
+    </div>
+);
+
+type StatusTone = 'neutral' | 'info' | 'success';
+
+const StatusBadge: React.FC<{ tone?: StatusTone; children: React.ReactNode }> = ({ tone = 'neutral', children }) => {
+    const toneMap: Record<StatusTone, string> = {
+        neutral: 'bg-gray-100 text-gray-600 border-gray-200',
+        info: 'bg-blue-50 text-brand-blue border-blue-100',
+        success: 'bg-green-50 text-green-600 border-green-100',
+    };
+    return (
+        <span className={`text-xs px-3 py-1.5 rounded-full border ${toneMap[tone]}`}>
+            {children}
+        </span>
+    );
+};
+
+const ScrollControls: React.FC<{ containerRef: React.RefObject<HTMLDivElement>; visible: boolean }> = ({ containerRef, visible }) => {
+    if (!visible) return null;
+    const scroll = (direction: 'top' | 'bottom') => {
+        if (!containerRef.current) return;
+        const top = direction === 'top' ? 0 : containerRef.current.scrollHeight;
+        containerRef.current.scrollTo({ top, behavior: 'smooth' });
+    };
+    return (
+        <div className="absolute bottom-4 right-4 flex flex-col gap-2">
+            <button onClick={() => scroll('top')} className="px-3 py-1.5 rounded-full bg-white shadow border text-xs text-gray-600 hover:bg-gray-50">返回顶部</button>
+            <button onClick={() => scroll('bottom')} className="px-3 py-1.5 rounded-full bg-brand-blue text-white text-xs shadow hover:bg-blue-600">查看最新</button>
         </div>
     );
 };
