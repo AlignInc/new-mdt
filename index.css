@@ -13,7 +13,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   /* Clean professional background */
   background: #fafafa;
-  color: #0f172a;
+  color: #040812;
 }
 
 #root > div {
@@ -22,36 +22,36 @@ body {
 
 /* Deep dark text - maximum contrast */
 h1, h2, h3, h4, h5, h6 {
-  color: #0f172a;
+  color: #01030a;
   font-weight: 700;
   letter-spacing: -0.025em;
 }
 
 p {
-  color: #1e293b;
+  color: #0b1424;
   line-height: 1.7;
 }
 
 /* Deep text colors - high contrast on bright background */
 
 .text-gray-500 {
-  color: #64748b !important; /* secondary */
+  color: #3d4759 !important; /* deeper secondary */
 }
 
 .text-gray-600 {
-  color: #475569 !important;
+  color: #273045 !important;
 }
 
 .text-gray-700 {
-  color: #1e293b !important;
+  color: #121b2c !important;
 }
 
 .text-gray-800 {
-  color: #0f172a !important;
+  color: #080e19 !important;
 }
 
 .text-gray-900 {
-  color: #0a0a0a !important;
+  color: #01030a !important;
 }
 
 /* ========================================
@@ -308,13 +308,13 @@ p {
    ======================================== */
 
 .prose {
-  color: #1e293b;
+  color: #0b1424;
   max-width: 65ch;
   line-height: 1.8;
 }
 
 .prose h1, .prose h2, .prose h3, .prose h4 {
-  color: #0a0a0a;
+  color: #01030a;
   font-weight: 700;
   line-height: 1.3;
   margin-top: 1.5em;
@@ -337,11 +337,11 @@ p {
 .prose p {
   margin-top: 0.75em;
   margin-bottom: 0.75em;
-  color: #1e293b;
+  color: #0b1424;
 }
 
 .prose strong {
-  color: #0f172a;
+  color: #01030a;
   font-weight: 700;
 }
 
@@ -349,7 +349,7 @@ p {
   padding-left: 1.5em;
   margin-top: 0.75em;
   margin-bottom: 0.75em;
-  color: #1e293b;
+  color: #0b1424;
 }
 
 .prose li {
@@ -392,7 +392,7 @@ p {
   border-left: 4px solid #3b82f6;
   padding-left: 1.25em;
   font-style: italic;
-  color: #475569;
+  color: #253044;
   margin: 1em 0;
   background: #f8fafc;
   padding: 1em 1em 1em 1.25em;
@@ -448,15 +448,15 @@ p {
 
   /* Deep dark text */
   body {
-    color: #0f172a;
+    color: #040812;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    color: #0a0a0a;
+    color: #01030a;
   }
 
   p {
-    color: #1e293b;
+    color: #0b1424;
   }
 }
 
@@ -498,11 +498,11 @@ p {
   }
 
   /* Deep text on mobile */
-  body { color: #1e293b !important; }
-  .text-gray-500 { color: #64748b !important; }
-  .text-gray-600 { color: #475569 !important; }
-  .text-gray-700 { color: #1e293b !important; }
-  h1, h2, h3, h4, h5, h6 { color: #0f172a !important; }
+  body { color: #040812 !important; }
+  .text-gray-500 { color: #3d4759 !important; }
+  .text-gray-600 { color: #273045 !important; }
+  .text-gray-700 { color: #121b2c !important; }
+  h1, h2, h3, h4, h5, h6 { color: #01030a !important; }
 
   /* Increase touch targets to minimum 44x44px (iOS HIG) */
   button,
@@ -533,15 +533,15 @@ p {
   .prose {
     font-size: 1rem;
     max-width: 100%;
-    color: #1f2937;
+    color: #0b1424;
   }
 
   /* Ensure better text contrast on mobile */
-  body { color: #1e293b; }
+  body { color: #040812; }
 
   /* Darker text for headings */
   h1, h2, h3, h4, h5, h6 {
-    color: #0f172a !important;
+    color: #01030a !important;
   }
 
   /* Stack layouts vertically on mobile */
@@ -588,21 +588,21 @@ p {
   /* Deep text */
   .prose {
     font-size: 0.9rem;
-    color: #0f172a;
+    color: #0b1424;
   }
 
   .prose h1,
   .prose h2,
   .prose h3 {
-    color: #0a0a0a;
+    color: #01030a;
   }
 
   body {
-    color: #0f172a;
+    color: #040812;
   }
 
   p {
-    color: #1e293b;
+    color: #0b1424;
   }
 
   /* Minimal shadows */
@@ -807,35 +807,35 @@ textarea {
   /* 需求：在系统暗色下仍保持浅色专业背景 */
   body {
     background: #fafafa;
-    color: #0f172a;
+    color: #040812;
   }
 
   .glass {
     background: #ffffff;
     border: 1px solid #e5e7eb;
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.06);
-    color: #0f172a;
+    color: #040812;
   }
 
   .glass-blue {
     background: #eff6ff;
     border: 1px solid #bfdbfe;
-    color: #0f172a;
+    color: #040812;
   }
 
   .gradient-bg-subtle {
     background: linear-gradient(180deg, #fafafa 0%, #ffffff 100%);
   }
 
-  /* Light text in dark mode */
+  /* Keep typography consistent */
   .prose {
-    color: #e2e8f0;
+    color: #0b1424;
   }
 
   .prose h1,
   .prose h2,
   .prose h3 {
-    color: #f8fafc;
+    color: #01030a;
   }
 
   .prose code {
@@ -849,22 +849,22 @@ textarea {
   }
 
   .text-gray-500 {
-    color: #94a3b8 !important;
+    color: #3d4759 !important;
   }
 
   .text-gray-600 {
-    color: #cbd5e1 !important;
+    color: #273045 !important;
   }
 
   .text-gray-700 {
-    color: #e2e8f0 !important;
+    color: #121b2c !important;
   }
 
   h1, h2, h3, h4, h5, h6 {
-    color: #f8fafc;
+    color: #01030a;
   }
 
   p {
-    color: #e2e8f0;
+    color: #0b1424;
   }
 }
