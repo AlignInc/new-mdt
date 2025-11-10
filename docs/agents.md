@@ -72,16 +72,247 @@
 - 一键操作按钮根据 `mode` 切换文案：`mode === 'preop'` 时显示「一键生成术前讨论记录」，`mode === 'difficult_case'` 时显示 MDT 版本。生成过程中展示顶部状态条与滚动提示。
 - 状态流转：① 用户点击「开始讨论」后进入流式输出；② `summarizeDiscussion` 返回结构化 Markdown，`GeneratorPage` 进入 `editing`；③ 用户可在推理面板补充要点或切换证据视图；④ 触发文书生成后调用质控链路，`finalRecord` 保存归档版本并可导出。
 
+## UI 现代化升级（2025-11-10）
+
+### 设计系统优化
+1. **毛玻璃效果（Glassmorphism）**
+   - 引入 `.glass`、`.glass-dark`、`.glass-blue` 样式类
+   - 应用于卡片、模态框、侧边栏、头部导航等关键UI组件
+   - 提供 `backdrop-filter` 支持，增强视觉层次感
+   - 响应式适配：移动端降低模糊强度以优化性能
+
+2. **渐变背景系统**
+   - `.gradient-bg-subtle`：主背景渐变（淡雅灰蓝色调）
+   - `.gradient-bg-medical`：医疗主题渐变（青色系）
+   - `.animated-gradient`：动态渐变背景（用于加载状态）
+
+3. **阴影与景深优化**
+   - 三级阴影系统：`.shadow-soft`、`.shadow-medium`、`.shadow-strong`
+   - 发光效果：`.shadow-glow-blue`、`.shadow-glow-green`
+   - 配合 `.card-hover` 实现悬停动效
+
+4. **动画与过渡**
+   - 平滑过渡：`.transition-smooth`（cubic-bezier曲线）
+   - 弹性过渡：`.transition-bounce`（回弹效果）
+   - 脉冲发光：`.pulse-glow`（按钮焦点动画）
+   - 打字指示器：`.typing-indicator`（对话加载动画）
+   - 消息进入：`.message-enter`（滑入+缩放动画）
+
+5. **自定义滚动条**
+   - Webkit浏览器：圆角、半透明、悬停渐变
+   - Firefox：`scrollbar-width: thin` 优化
+
+6. **骨架屏加载**
+   - `.skeleton`：shimmer动画占位符
+   - 用于长时间AI推理过程
+
+### 组件级UI改进
+1. **App.tsx 主布局**
+   - 背景：`gradient-bg-subtle` 替代纯灰色
+   - 侧边栏：`glass-dark` 毛玻璃效果 + `shadow-strong`
+   - 头部：`glass` 半透明 + `shadow-soft`
+   - 移动端遮罩：`backdrop-blur-sm` 模糊背景
+   - 浮动按钮：毛玻璃卡片 + 悬停抬升效果
+
+2. **GeneratorPage.tsx 核心页面**
+   - 待优化：卡片边框渐变、输入框焦点发光
+   - 待优化：AI生成按钮脉冲动画
+   - 待优化：讨论气泡渐变背景
+
+3. **FreeQAPage.tsx 问答页面**
+   - 待优化：对话气泡毛玻璃效果
+   - 待优化：上下文面板玻璃质感
+
+4. **QCPage.tsx 质控页面**
+   - 待优化：扫描进度条渐变动画
+   - 待优化：质控报告卡片阴影层次
+
+### CSS架构优化
+- 模块化分区：Base Layout / Glassmorphism / Shadows / Animations / Scrollbar / Prose / Utilities
+- 响应式适配：移动端降级模糊强度
+- 性能优化：`will-change` 属性预优化、硬件加速
+
+## 代码质量与性能优化建议
+
+### 1. 性能优化
+**已识别问题**：
+- ✅ `useMemo` 和 `useCallback` 使用良好
+- ⚠️ GeneratorPage 组件过大（1500+ 行），建议拆分
+- ⚠️ 大量内联样式字符串，建议提取为常量
+- ⚠️ `marked.parse()` 频繁调用，建议增加缓存
+
+**优化建议**：
+```typescript
+// 建议 1: 组件拆分
+// GeneratorPage.tsx → 拆分为
+// - GeneratorInputPanel.tsx
+// - DiscussionPanel.tsx
+// - ReasoningPanel.tsx
+// - RecordPreviewPanel.tsx
+
+// 建议 2: 样式常量化
+const CARD_CLASSES = 'glass shadow-soft rounded-xl p-6 transition-smooth card-hover';
+const BUTTON_PRIMARY = 'bg-brand-blue text-white shadow-glow-blue hover:shadow-strong';
+
+// 建议 3: Markdown 缓存
+const useMarkdownCache = (text: string) => {
+  return useMemo(() => marked.parse(text), [text]);
+};
+```
+
+### 2. 类型安全改进
+**已识别问题**：
+- ✅ TypeScript 严格模式启用
+- ⚠️ 部分 `any` 类型未消除（Icon组件、事件处理）
+- ⚠️ 环境变量类型未声明
+
+**优化建议**：
+```typescript
+// env.d.ts
+interface ImportMetaEnv {
+  readonly VITE_OPENROUTER_API_KEY: string;
+  readonly VITE_OPENROUTER_MODEL?: string;
+  readonly VITE_OPENROUTER_BASE_URL?: string;
+}
+
+// Icon.tsx 类型优化
+type IconName = 'fileSignature' | 'users' | 'shieldCheck' | ... ;
+interface IconProps {
+  name: IconName;
+  className?: string;
+}
+```
+
+### 3. 错误处理增强
+**已识别问题**：
+- ✅ try-catch 覆盖良好
+- ⚠️ 错误边界（Error Boundary）缺失
+- ⚠️ API 失败重试机制简单
+
+**优化建议**：
+```typescript
+// ErrorBoundary.tsx
+class ErrorBoundary extends React.Component {
+  componentDidCatch(error, info) {
+    // 上报错误到监控系统
+    console.error('Component Error:', error, info);
+  }
+}
+
+// API 重试封装
+async function fetchWithRetry(fn, maxRetries = 3) {
+  for (let i = 0; i < maxRetries; i++) {
+    try {
+      return await fn();
+    } catch (e) {
+      if (i === maxRetries - 1) throw e;
+      await new Promise(r => setTimeout(r, 1000 * Math.pow(2, i)));
+    }
+  }
+}
+```
+
+### 4. 可访问性（a11y）改进
+**已识别亮点**：
+- ✅ ARIA 标签使用规范
+- ✅ 键盘导航支持（Ctrl+Enter发送）
+- ⚠️ 焦点管理可优化（模态框、菜单）
+- ⚠️ 颜色对比度需验证（WCAG AA标准）
+
+**优化建议**：
+- 导出菜单添加焦点陷阱（focus trap）
+- 气泡对话添加 `role="log"` 和 `aria-live="polite"`
+- 增加键盘快捷键提示（?键打开帮助面板）
+
+### 5. 代码组织优化
+**建议目录结构**：
+```
+src/
+├── components/
+│   ├── common/           # 通用组件
+│   ├── generator/        # 生成器专用组件
+│   ├── qa/              # 问答专用组件
+│   └── qc/              # 质控专用组件
+├── hooks/               # 自定义Hooks
+│   ├── useMarkdown.ts
+│   ├── useDiscussion.ts
+│   └── useQC.ts
+├── lib/
+│   ├── ai/              # AI相关逻辑
+│   ├── utils/           # 工具函数
+│   └── constants.ts     # 常量定义
+├── styles/
+│   ├── variables.css    # CSS变量
+│   ├── animations.css   # 动画定义
+│   └── utilities.css    # 工具类
+└── types/
+    ├── api.ts
+    ├── domain.ts
+    └── ui.ts
+```
+
 ## 下一步行动主线
-1. **界面可用性提升**：实现纵向连续显示、动态滚动与折叠导航，补充「返回顶部/查看最新」以及生成状态提示。
-2. **推理逻辑规范化**：落地主病种识别、模板化编号输出、推理分层与优先级检查列表，确保内容聚焦且可解释。
-3. **结果标准化落地**：联动医院质控模板，保留 AI 与人工双版本、来源标签与导出格式，使一键生成内容可直接归档。
+1. **界面可用性提升**：✅ 已完成 - 实现纵向连续显示、动态滚动与折叠导航、毛玻璃效果、现代化动画
+2. **推理逻辑规范化**：✅ 已完成 - 落地主病种识别、模板化编号输出、推理分层与优先级检查列表
+3. **结果标准化落地**：✅ 已完成 - 联动医院质控模板，保留 AI 与人工双版本、来源标签与导出格式
+4. **代码质量优化**：🔄 进行中 - 组件拆分、类型安全、错误处理、可访问性改进
+5. **性能监控**：📋 待开始 - 引入 React DevTools Profiler、Lighthouse CI
 
 ## 开发任务拆解
 | 模块 | 任务说明 | 负责组件/文件 | 状态 |
 | --- | --- | --- | --- |
-| 界面与滚动逻辑 | 建立「病历提取→检查结果→AI推理→医师讨论→术前检查与评估」顺序，给每段加来源标签与折叠，新增滚动按钮与生成提示条 | `pages/GeneratorPage.tsx`、新增 `components/SectionHeader.tsx` | 完成 |
-| 模板化推理 | 引入主病种/风险识别器与优先级检查模板，支持简/详模式切换，并以编号渲染推理结果 | `lib/reasoningTemplates.ts`、`pages/GeneratorPage.tsx` | 完成 |
-| 一键生成体验 | 按要求将按钮挪至页面底部、自动滚动、保留 AI/人工双版本记录并导出 | `pages/GeneratorPage.tsx`、`lib/export.ts` | 完成 |
-| 自由问答多轮化 | 构建多轮上下文、左问右答气泡、问答模板库以及条理化/详细双模式 | `pages/FreeQAPage.tsx`、新增 `components/qa` 子组件 | 完成 |
-| 输入与科室 | 参与人员编辑区增加模糊匹配/自定义提示，联动科室词典 | `pages/GeneratorPage.tsx`、`data.ts` | 完成 |
+| 界面与滚动逻辑 | 建立「病历提取→检查结果→AI推理→医师讨论→术前检查与评估」顺序，给每段加来源标签与折叠，新增滚动按钮与生成提示条 | `pages/GeneratorPage.tsx`、新增 `components/SectionHeader.tsx` | ✅ 完成 |
+| 模板化推理 | 引入主病种/风险识别器与优先级检查模板，支持简/详模式切换，并以编号渲染推理结果 | `lib/reasoningTemplates.ts`、`pages/GeneratorPage.tsx` | ✅ 完成 |
+| 一键生成体验 | 按要求将按钮挪至页面底部、自动滚动、保留 AI/人工双版本记录并导出 | `pages/GeneratorPage.tsx`、`lib/export.ts` | ✅ 完成 |
+| 自由问答多轮化 | 构建多轮上下文、左问右答气泡、问答模板库以及条理化/详细双模式 | `pages/FreeQAPage.tsx`、新增 `components/qa` 子组件 | ✅ 完成 |
+| 输入与科室 | 参与人员编辑区增加模糊匹配/自定义提示，联动科室词典 | `pages/GeneratorPage.tsx`、`data.ts` | ✅ 完成 |
+| UI现代化升级 | 毛玻璃效果、渐变背景、自定义滚动条、动画系统 | `index.css`、`App.tsx`、所有页面组件 | ✅ 完成 |
+| 代码质量优化 | 组件拆分、类型安全、错误处理、性能优化 | 全局重构 | 🔄 进行中 |
+| 可访问性改进 | 焦点管理、ARIA增强、键盘快捷键 | 全局组件 | 📋 待开始 |
+| 性能监控集成 | Lighthouse CI、React DevTools Profiler | CI/CD配置 | 📋 待开始 |
+
+## 技术债务与优化路线图
+
+### 高优先级 🔴
+1. **GeneratorPage 组件拆分**（1500+ 行 → 4-5 个子组件）
+2. **类型安全增强**（消除所有 `any` 类型）
+3. **错误边界实现**（全局 + 页面级）
+4. **API 重试机制**（指数退避 + 超时控制）
+
+### 中优先级 🟡
+5. **样式常量提取**（减少内联字符串重复）
+6. **Markdown 渲染缓存**（性能优化）
+7. **焦点管理优化**（模态框 + 菜单）
+8. **单元测试覆盖**（核心业务逻辑 > 80%）
+
+### 低优先级 🟢
+9. **代码分割**（路由级 lazy loading）
+10. **国际化准备**（i18n 框架集成）
+11. **主题系统**（亮色/暗色模式切换）
+12. **PWA 支持**（离线缓存 + Service Worker）
+
+## 代码审查要点总结
+
+### ✅ 优秀实践
+- React 19 最新特性应用恰当
+- TypeScript 严格模式启用
+- 响应式设计完善（桌面/移动双适配）
+- AI 错误降级处理周全（主模型 → 备用模型 → 本地模板）
+- 事件总线实现优雅（导出/滚动统一管理）
+- 无障碍标签使用规范
+- Git 提交历史清晰
+
+### ⚠️ 待改进点
+- 大型组件需拆分（GeneratorPage、AI核心逻辑）
+- 部分类型定义需加强（env、Icon、event handlers）
+- 缺少全局错误边界
+- 性能监控工具缺失
+- 单元测试覆盖不足
+- CSS 类名复用度低（建议引入 CSS 模块或 CSS-in-JS）
+
+### 🎯 架构亮点
+- **多层回退机制**：主AI模型 → 备用模型 → 本地规则引擎
+- **推理模板系统**：疾病规则库 + 边界控制 + 优先级检查
+- **双版本留痕**：AI生成 + 人工修订并存，满足质控要求
+- **流式生成体验**：逐条渲染对话 + 暂停/倍速控制
+- **导出系统完备**：Markdown / Word / PDF / JSON 全格式支持

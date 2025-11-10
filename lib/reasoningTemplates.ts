@@ -122,8 +122,8 @@ const DEFAULT_BLUEPRINT: ReasoningBlueprint = {
     {
       priority: '高',
       title: '补齐关键检查',
-      detail: '确认影像、化验、麻醉评估的缺口，优先级按异常程度排序。',
-      suggestions: ['影像/化验缺项清单'],
+      detail: '确认影像学、检验、麻醉评估的缺口，按异常程度排序。',
+      suggestions: ['影像学/检验缺项清单'],
     },
     {
       priority: '中',

@@ -1,5 +1,6 @@
 import { PreopInputs, DifficultCaseInputs, DiscussionMessage } from '../discussionData';
 import { ComplexQCResult, Attendee, Role } from '../types';
+import { fetchWithRetry } from './utils/retry';
 
 const API_KEY = process.env.API_KEY || process.env.OPENROUTER_API_KEY;
 // 在浏览器环境中缺少密钥时，不应在模块加载阶段直接抛错导致整站白屏。
@@ -189,8 +190,8 @@ async function openrouterChat(
   };
   if (!isBrowser) {
     headers['Authorization'] = `Bearer ${API_KEY}`;
-    headers['X-Title'] = sanitizeHeaderValue((process.env as any).OPENROUTER_APP_TITLE, DEFAULT_OPENROUTER_TITLE);
-    headers['X-Referer'] = sanitizeHeaderValue((process.env as any).OPENROUTER_REFERER, DEFAULT_OPENROUTER_REFERER);
+    headers['X-Title'] = sanitizeHeaderValue(process.env.OPENROUTER_APP_TITLE, DEFAULT_OPENROUTER_TITLE);
+    headers['X-Referer'] = sanitizeHeaderValue(process.env.OPENROUTER_REFERER, DEFAULT_OPENROUTER_REFERER);
   } else if (API_KEY) {
     headers['Authorization'] = `Bearer ${API_KEY}`;
   }
@@ -209,15 +210,52 @@ async function openrouterChat(
     throw new Error('Missing API key. Please configure OPENROUTER_API_KEY (or API_KEY) in your deployment environment.');
   }
 
-  const resp = await fetch(endpoint, {
-    method: 'POST',
-    headers,
-    body,
-  });
-  if (!resp.ok) {
-    const text = await resp.text().catch(() => '');
-    throw new Error(`OpenRouter error ${resp.status}: ${text}`);
-  }
+  // 使用重试机制进行 API 调用
+  const resp = await fetchWithRetry(
+    async () => {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers,
+        body,
+      });
+
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        const error = new Error(`OpenRouter error ${response.status}: ${text}`) as Error & { status: number };
+        error.status = response.status;
+        throw error;
+      }
+
+      return response;
+    },
+    {
+      maxRetries: 3,
+      initialDelay: 1000,
+      maxDelay: 8000,
+      timeout: 120000, // 2分钟超时
+      shouldRetry: (error, attempt) => {
+        // 只重试网络错误和5xx服务器错误
+        if (error.name === 'NetworkError' || error.name === 'TimeoutError') {
+          return true;
+        }
+        if (error.status >= 500 && error.status < 600) {
+          return true;
+        }
+        // 429 Too Many Requests 也重试，但延迟更长
+        if (error.status === 429) {
+          return attempt < 2; // 最多重试2次
+        }
+        return false;
+      },
+      onRetry: (error, attempt, delay) => {
+        console.warn(
+          `[OpenRouter API] Retry attempt ${attempt}/3 after ${Math.round(delay)}ms`,
+          { error: error.message, model: model || OPENROUTER_MODEL }
+        );
+      },
+    }
+  );
+
   return resp;
 }
 
@@ -233,7 +271,7 @@ function buildCaseContext(mode: 'preop' | 'difficult_case', inputs: Partial<Preo
     const data = inputs as Partial<PreopInputs>;
     return [
       `首次病程记录：\n${truncate(data.progressNote)}`,
-      `术前检查及化验结果：\n${truncate(data.preopSummary)}`,
+      `术前检查及检验结果：\n${truncate(data.preopSummary)}`,
       `拟行术式：${data.surgeryName || '—'}`,
     ].join('\n\n');
   }
@@ -289,7 +327,18 @@ const extractFromReasoning = (reasoning?: string, summary?: string): string | nu
   return sentences[sentences.length - 1];
 };
 
-const extractTextFromCompletion = (completion: any): string | null => {
+interface CompletionResponse {
+  choices?: Array<{
+    message?: {
+      content?: string;
+      reasoning_details?: Array<{
+        summary?: string;
+      }>;
+    };
+  }>;
+}
+
+const extractTextFromCompletion = (completion: CompletionResponse): string | null => {
   const message = completion?.choices?.[0]?.message;
   if (!message) return null;
 
@@ -313,7 +362,7 @@ const extractTextFromCompletion = (completion: any): string | null => {
 
   if (!text) {
     const summaryDetail = Array.isArray(message.reasoning_details)
-      ? message.reasoning_details.find((detail: any) => typeof detail?.summary === 'string')
+      ? message.reasoning_details.find((detail) => typeof detail?.summary === 'string')
       : null;
     text = extractFromReasoning(
       typeof message.reasoning === 'string' ? message.reasoning : undefined,
@@ -324,7 +373,7 @@ const extractTextFromCompletion = (completion: any): string | null => {
   return text && text.trim() ? text.trim() : null;
 };
 
-const extractJsonFromCompletion = (completion: any): any | null => {
+const extractJsonFromCompletion = (completion: CompletionResponse): unknown | null => {
   const message = completion?.choices?.[0]?.message;
   if (!message) return null;
   const raw = typeof message.content === 'string' ? message.content.trim() : '';
@@ -335,7 +384,7 @@ const extractJsonFromCompletion = (completion: any): any | null => {
   }
 
   const summaryDetail = Array.isArray(message.reasoning_details)
-    ? message.reasoning_details.find((detail: any) => typeof detail?.summary === 'string')
+    ? message.reasoning_details.find((detail) => typeof detail?.summary === 'string')
     : null;
   const source = typeof message.reasoning === 'string' ? message.reasoning : summaryDetail?.summary;
   if (!source) return null;
@@ -638,7 +687,7 @@ export async function summarizeDiscussion(
 
   const inputsText = mode === 'preop'
     ? `首次病程记录：${(inputs as PreopInputs).progressNote}
-术前检查及化验结果：${(inputs as PreopInputs).preopSummary}
+术前检查及检验结果：${(inputs as PreopInputs).preopSummary}
 拟行手术：${(inputs as PreopInputs).surgeryName}`
     : `首次病程记录：${(inputs as DifficultCaseInputs).progressNote}
 病程小结：${(inputs as DifficultCaseInputs).progressSummary}`;
@@ -742,7 +791,7 @@ ${commonHeader}
 
 输入信息：
 首次病程记录：${preopInputs.progressNote}
-术前检查及化验结果：${preopInputs.preopSummary}
+术前检查及检验结果：${preopInputs.preopSummary}
 拟行手术名称：${preopInputs.surgeryName}
 
 （供参考的讨论要点）
@@ -760,7 +809,7 @@ ${discussionMd}
 以连续段落列出所有参会人员，并确保包含住院医师、主治医师、副主任医师各 ≥1 名以及麻醉科医师；按年资由低到高排序。
 
 ## 病历汇报
-由住院医师第一人称概述，把【首次病程记录】【术前检查及化验结果】融合成段落，重点指出异常检验/影像/心电等指标及其意义。
+由住院医师第一人称概述，把【首次病程记录】【术前检查及检验结果】融合成段落，重点指出异常检验/影像/心电等指标及其意义。
 
 ## 讨论意见
 依序输出住院医师、主治医师、副主任医师、麻醉科医师的连续段落发言。每段必须同时涵盖异常检查结果的解读、主要术前危险因素、手术指征与术式利弊、预期手术难点和关键风险点、围术期管理措施与风险防控方案；麻醉科段落还需补充麻醉方式比较、高龄及合并疾病对麻醉风险的影响、气道与循环及呼吸管理策略、术后复苏与 ICU 需求。禁止使用任何列表或编号。
@@ -937,22 +986,22 @@ export async function runQCAnalysisWithFallback(recordText: string): Promise<Com
     const hasPlan = /计划|management|随访|复查/.test(text);
     const findings: ComplexQCResult['findings'] = [];
     // Completeness
-    if (!hasDiagnosis) findings.push({ id: 'qc1', category: '完整性', severity: '主要缺陷' as any, issue: '缺少明确“诊断”章节或诊断依据', excerpt: '', suggestion: '在“术前诊断”处用连续语句给出诊断，并说明影像/实验室/体征等依据。' });
-    if (!hasSurgery) findings.push({ id: 'qc2', category: '完整性', severity: '主要缺陷' as any, issue: '缺少“拟行术式/手术方案及麻醉方式”', excerpt: '', suggestion: '补全拟行术式及常见麻醉方式，并在段落中写明术中关键要点与注意事项。' });
+    if (!hasDiagnosis) findings.push({ id: 'qc1', category: '完整性', severity: FindingSeverity.MAJOR, issue: '缺少明确“诊断”章节或诊断依据', excerpt: '', suggestion: '在“术前诊断”处用连续语句给出诊断，并说明影像/实验室/体征等依据。' });
+    if (!hasSurgery) findings.push({ id: 'qc2', category: '完整性', severity: FindingSeverity.MAJOR, issue: '缺少“拟行术式/手术方案及麻醉方式”', excerpt: '', suggestion: '补全拟行术式及常见麻醉方式，并在段落中写明术中关键要点与注意事项。' });
     // Normativity
-    findings.push({ id: 'qc3', category: '规范性', severity: '改进建议' as any, issue: '存在口语化/非标准缩写的风险', excerpt: '', suggestion: '统一使用标准医学术语；首次出现缩写时给出全称（如 经鼻蝶入路[nasal-transsphenoidal]）。' });
-    findings.push({ id: 'qc4', category: '规范性', severity: '改进建议' as any, issue: '量化单位与书写格式需统一', excerpt: '', suggestion: '化验值与单位按照规范书写（如 g/L、mmol/L）；日期、检查名称、分期等按医院规范统一。' });
+    findings.push({ id: 'qc3', category: '规范性', severity: FindingSeverity.SUGGESTION, issue: '存在口语化/非标准缩写的风险', excerpt: '', suggestion: '统一使用标准医学术语；首次出现缩写时给出全称（如 经鼻蝶入路[nasal-transsphenoidal]）。' });
+    findings.push({ id: 'qc4', category: '规范性', severity: FindingSeverity.SUGGESTION, issue: '量化单位与书写格式需统一', excerpt: '', suggestion: '化验值与单位按照规范书写（如 g/L、mmol/L）；日期、检查名称、分期等按医院规范统一。' });
     // Logic
-    findings.push({ id: 'qc5', category: '逻辑性', severity: '改进建议' as any, issue: '病史—检查—诊断—治疗的链条不够闭合', excerpt: '', suggestion: '在“诊断”后补写诊断依据；在“手术指征”中明确指征与禁忌证排除思路，与诊断相互印证。' });
-    if (!hasPlan) findings.push({ id: 'qc6', category: '逻辑性', severity: '改进建议' as any, issue: '缺少“围术期管理/随访计划”', excerpt: '', suggestion: '补充术后监测项目、复查节点（如 Day 1/3/7 激素复查）、出院复诊安排与预警提示。' });
+    findings.push({ id: 'qc5', category: '逻辑性', severity: FindingSeverity.SUGGESTION, issue: '病史—检查—诊断—治疗的链条不够闭合', excerpt: '', suggestion: '在“诊断”后补写诊断依据；在“手术指征”中明确指征与禁忌证排除思路，与诊断相互印证。' });
+    if (!hasPlan) findings.push({ id: 'qc6', category: '逻辑性', severity: FindingSeverity.SUGGESTION, issue: '缺少“围术期管理/随访计划”', excerpt: '', suggestion: '补充术后监测项目、复查节点（如 Day 1/3/7 激素复查）、出院复诊安排与预警提示。' });
     // Risk
-    if (!hasRisk) findings.push({ id: 'qc7', category: '风险点', severity: '主要缺陷' as any, issue: '未见明确的“风险与防范”描述', excerpt: '', suggestion: '以连续语句说明主要风险（出血/感染/功能低下等）及对应防范与处置措施，避免列表。' });
-    findings.push({ id: 'qc8', category: '风险点', severity: '改进建议' as any, issue: '沟通记录不够量化', excerpt: '', suggestion: '在“医患沟通要点”中补充风险发生的大致概率范围与替代方案说明。' });
+    if (!hasRisk) findings.push({ id: 'qc7', category: '风险点', severity: FindingSeverity.MAJOR, issue: '未见明确的“风险与防范”描述', excerpt: '', suggestion: '以连续语句说明主要风险（出血/感染/功能低下等）及对应防范与处置措施，避免列表。' });
+    findings.push({ id: 'qc8', category: '风险点', severity: FindingSeverity.SUGGESTION, issue: '沟通记录不够量化', excerpt: '', suggestion: '在“医患沟通要点”中补充风险发生的大致概率范围与替代方案说明。' });
     // Additional deep suggestions
-    findings.push({ id: 'qc9', category: '规范性', severity: '改进建议' as any, issue: '签名/落款与日期缺失', excerpt: '', suggestion: '在文末补充“主持人签字”“记录者签名”与日期，保证可追溯性与合规性。' });
-    findings.push({ id: 'qc10', category: '逻辑性', severity: '改进建议' as any, issue: '时间顺序或节点不清', excerpt: '', suggestion: '在围术期管理与随访中明确时间节点（术前、术中、术后 Day 1/3/7、出院后 2–4 周复诊等），避免“及时/必要时”这类模糊词。' });
-    findings.push({ id: 'qc11', category: '规范性', severity: '改进建议' as any, issue: '影像/化验描述不规范', excerpt: '', suggestion: '影像学描述建议采用标准方向与层面术语；化验值注明计量单位与参考范围，异常项需提示临床意义。' });
-    findings.push({ id: 'qc12', category: '完整性', severity: '改进建议' as any, issue: '围术期并发症处置预案不完整', excerpt: '', suggestion: '补充脑脊液漏/出血/感染/电解质紊乱等并发症的早期识别要点与分层处置路径，使用连续语句表述。' });
+    findings.push({ id: 'qc9', category: '规范性', severity: FindingSeverity.SUGGESTION, issue: '签名/落款与日期缺失', excerpt: '', suggestion: '在文末补充“主持人签字”“记录者签名”与日期，保证可追溯性与合规性。' });
+    findings.push({ id: 'qc10', category: '逻辑性', severity: FindingSeverity.SUGGESTION, issue: '时间顺序或节点不清', excerpt: '', suggestion: '在围术期管理与随访中明确时间节点（术前、术中、术后 Day 1/3/7、出院后 2–4 周复诊等），避免“及时/必要时”这类模糊词。' });
+    findings.push({ id: 'qc11', category: '规范性', severity: FindingSeverity.SUGGESTION, issue: '影像/化验描述不规范', excerpt: '', suggestion: '影像学描述建议采用标准方向与层面术语；化验值注明计量单位与参考范围，异常项需提示临床意义。' });
+    findings.push({ id: 'qc12', category: '完整性', severity: FindingSeverity.SUGGESTION, issue: '围术期并发症处置预案不完整', excerpt: '', suggestion: '补充脑脊液漏/出血/感染/电解质紊乱等并发症的早期识别要点与分层处置路径，使用连续语句表述。' });
 
     const base = 60;
     const penalty = findings.filter(f => f.severity !== '改进建议').length * 8 + findings.filter(f => f.severity === '改进建议').length * 3;

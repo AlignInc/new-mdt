@@ -31,11 +31,16 @@ export const FreeQAPage: React.FC = () => {
     const [persistContext, setPersistContext] = useState(true);
     const [isReplying, setIsReplying] = useState(false);
     const listRef = useRef<HTMLDivElement>(null);
+    const messagesRef = useRef<QAEntry[]>([]);
 
     useEffect(() => {
         if (listRef.current) {
             listRef.current.scrollTo({ top: listRef.current.scrollHeight, behavior: 'smooth' });
         }
+    }, [messages]);
+
+    useEffect(() => {
+        messagesRef.current = messages;
     }, [messages]);
 
     const handleSend = () => {
@@ -46,12 +51,21 @@ export const FreeQAPage: React.FC = () => {
             content: input.trim(),
             timestamp: Date.now(),
         };
-        setMessages(prev => [...prev, userMessage]);
+        setMessages(prev => {
+            const next = [...prev, userMessage];
+            messagesRef.current = next;
+            return next;
+        });
         setInput('');
         setIsReplying(true);
         setTimeout(() => {
-            const aiMessage = buildAIResponse(userMessage.content, context, qaMode, persistContext ? messages : []);
-            setMessages(prev => [...prev, aiMessage]);
+            const history = persistContext ? [...messagesRef.current].slice(-10) : [userMessage];
+            const aiMessage = buildAIResponse(userMessage.content, context, qaMode, history);
+            setMessages(prev => {
+                const next = [...prev, aiMessage];
+                messagesRef.current = next;
+                return next;
+            });
             setIsReplying(false);
         }, 450);
     };
@@ -81,10 +95,10 @@ export const FreeQAPage: React.FC = () => {
         <div className="p-6 h-full flex flex-col space-y-6">
             <header className="flex flex-col gap-1">
                 <h1 className="text-3xl font-bold text-gray-800 tracking-tight">自由问答</h1>
-                <p className="text-gray-500 text-sm">支持多轮上下文、条理化/详细双模式以及常用提问模板，方便围绕同一病例持续追问。</p>
+                <p className="text-gray-500 text-sm">支持多轮对话、条理/详细双模式与常用模板，便于围绕同一病例持续追问。</p>
             </header>
-            <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0">
-                <div className="bg-white border border-gray-200 rounded-xl shadow-sm flex flex-col">
+            <div className="flex-1 grid grid-cols-1 lg:grid-cols-3 gap-6 min-h-0 fade-in">
+                <div className="glass border border-gray-200 rounded-xl shadow-soft flex flex-col card-hover transition-smooth">
                     <div className="flex items-center justify-between border-b px-4 py-3">
                         <h2 className="text-base font-semibold text-gray-800 flex items-center gap-2">
                             <Icon name="helpCircle" className="h-5 w-5 text-brand-blue" />
@@ -106,9 +120,13 @@ export const FreeQAPage: React.FC = () => {
                             <QAChatBubble key={msg.id} entry={msg} />
                         ))}
                         {isReplying && (
-                            <div className="flex items-center gap-2 text-xs text-gray-500">
-                                <Icon name="loader" className="h-4 w-4 animate-spin" />
-                                AI 正在思考...
+                            <div className="flex items-center gap-2 text-xs text-gray-500 fade-in">
+                                <div className="typing-indicator flex gap-1">
+                                    <span className="w-2 h-2 bg-brand-blue rounded-full"></span>
+                                    <span className="w-2 h-2 bg-brand-blue rounded-full"></span>
+                                    <span className="w-2 h-2 bg-brand-blue rounded-full"></span>
+                                </div>
+                                <span className="ml-2">AI 正在思考...</span>
                             </div>
                         )}
                     </div>
@@ -118,7 +136,7 @@ export const FreeQAPage: React.FC = () => {
                             onChange={e => setInput(e.target.value)}
                             onKeyDown={handleKeyDown}
                             placeholder="输入问题，Ctrl/⌘ + Enter 快速发送"
-                            className="w-full border rounded-lg p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+                            className="w-full border rounded-lg p-3 text-sm resize-none focus:outline-none focus:ring-2 focus:ring-brand-blue/40 transition-smooth backdrop-blur-sm"
                             rows={3}
                         />
                         <div className="flex items-center justify-between text-xs text-gray-500">
@@ -126,7 +144,7 @@ export const FreeQAPage: React.FC = () => {
                             <button
                                 onClick={handleSend}
                                 disabled={!input.trim() || isReplying}
-                                className="bg-brand-blue text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:bg-gray-300 disabled:cursor-not-allowed"
+                                className="bg-brand-blue text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:bg-gray-300 disabled:cursor-not-allowed transition-smooth shadow-glow-blue hover:shadow-strong"
                             >
                                 发送
                             </button>
@@ -134,13 +152,13 @@ export const FreeQAPage: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 space-y-4 flex flex-col">
+                <div className="glass border border-gray-200 rounded-xl shadow-soft p-4 space-y-4 flex flex-col card-hover transition-smooth">
                     <h3 className="text-base font-semibold text-gray-800">病例上下文</h3>
                     <div className="space-y-3 text-sm">
-                        <ContextField label="主病种" value={context.primaryDisease} onChange={value => handleContextChange('primaryDisease', value)} placeholder="如：房颤 / 肺栓塞" />
-                        <ContextField label="拟行术式 / 方案" value={context.surgeryPlan} onChange={value => handleContextChange('surgeryPlan', value)} placeholder="如：射频消融 / TME" />
-                        <ContextField label="高危因素" value={context.riskFlags} onChange={value => handleContextChange('riskFlags', value)} placeholder="列出合并症、异常指标等" />
-                        <ContextField label="补充备注" value={context.notes} onChange={value => handleContextChange('notes', value)} placeholder="可粘贴辅助检查、质控要求等" multiline />
+                        <ContextField label="主病种" value={context.primaryDisease} onChange={value => handleContextChange('primaryDisease', value)} placeholder="如：房颤/肺栓塞" />
+                        <ContextField label="拟行术式/方案" value={context.surgeryPlan} onChange={value => handleContextChange('surgeryPlan', value)} placeholder="如：射频消融术/全直肠系膜切除术（TME）" />
+                        <ContextField label="高危因素" value={context.riskFlags} onChange={value => handleContextChange('riskFlags', value)} placeholder="列出合并症与异常指标" />
+                        <ContextField label="补充备注" value={context.notes} onChange={value => handleContextChange('notes', value)} placeholder="可粘贴检查/检验信息、质控要求等" multiline />
                     </div>
                     <div className="bg-gray-50 border rounded-lg p-3 text-xs text-gray-600 flex-1 overflow-auto">
                         <p className="font-semibold text-gray-700 mb-1">最近对话摘要</p>
@@ -148,7 +166,7 @@ export const FreeQAPage: React.FC = () => {
                     </div>
                 </div>
 
-                <div className="bg-white border border-gray-200 rounded-xl shadow-sm p-4 space-y-4">
+                <div className="glass border border-gray-200 rounded-xl shadow-soft p-4 space-y-4 card-hover transition-smooth">
                     <h3 className="text-base font-semibold text-gray-800">快捷模板</h3>
                     <div className="flex flex-wrap gap-2">
                         {QA_TEMPLATES.map(item => (
@@ -164,8 +182,8 @@ export const FreeQAPage: React.FC = () => {
                     <div className="space-y-2 text-sm">
                         <p className="text-gray-600">模式说明</p>
                         <ul className="text-xs text-gray-500 space-y-1 list-disc list-inside">
-                            <li>条理化模式：自动生成编号要点，适合术前讨论/教学。</li>
-                            <li>详细模式：展开循证依据与风险预测，用于科研复盘。</li>
+                            <li>条理化：生成编号要点，适合讨论/教学。</li>
+                            <li>详细：展开循证与风险，用于复盘/科研。</li>
                         </ul>
                     </div>
                 </div>
@@ -195,8 +213,8 @@ const ContextField: React.FC<{ label: string; value: string; onChange: (value: s
 const QAChatBubble: React.FC<{ entry: QAEntry }> = ({ entry }) => {
     const isDoctor = entry.role === 'doctor';
     return (
-        <div className={`flex ${isDoctor ? 'justify-end' : 'justify-start'}`}>
-            <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-sm ${isDoctor ? 'bg-brand-blue text-white rounded-tr-none' : 'bg-white border rounded-tl-none text-gray-700'}`}>
+        <div className={`flex ${isDoctor ? 'justify-end' : 'justify-start'} message-enter`}>
+            <div className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm shadow-soft transition-smooth ${isDoctor ? 'bg-brand-blue text-white rounded-tr-none shadow-glow-blue' : 'glass border rounded-tl-none text-gray-700'}`}>
                 <p className="text-[11px] opacity-80 mb-1">{isDoctor ? '医生' : 'AI'}</p>
                 <p className="whitespace-pre-wrap leading-relaxed">{entry.content}</p>
                 <p className="text-[10px] opacity-70 mt-1 text-right">{new Date(entry.timestamp).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}</p>

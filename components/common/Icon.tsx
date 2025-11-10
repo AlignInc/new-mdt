@@ -1,7 +1,7 @@
 
 import React from 'react';
 
-type IconName =
+export type IconName =
   | 'hospital' | 'clipboardList' | 'fileText' | 'shieldCheck' | 'users' | 'search'
   | 'filter' | 'chevronDown' | 'chevronLeft' | 'chevronRight' | 'checkCircle'
   | 'loader' | 'bell' | 'user' | 'edit' | 'download' | 'fileSignature' | 'check'
@@ -9,7 +9,7 @@ type IconName =
   | 'sparkles' | 'plus' | 'trash' | 'printer' | 'helpCircle' | 'play' | 'menu'
   | 'x';
 
-interface IconProps {
+export interface IconProps {
   name: IconName;
   className?: string;
 }

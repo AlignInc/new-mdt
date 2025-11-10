@@ -13,7 +13,7 @@ import {
 import { generateDiscussionStream, generateFinalReportWithFallback, runQCAnalysis, summarizeDiscussion } from '../lib/ai';
 import { CSSTransition, TransitionGroup } from 'react-transition-group';
 import { ComplexQCResult, FindingSeverity, QCFinding, Attendee, Role } from '../types';
-import { bus } from '../lib/events';
+import { bus, emitScrollToLatest } from '../lib/events';
 import { exportMarkdown, exportJSON, exportWordFromHtml, printHtml } from '../lib/export';
 import { MOCK_PREOP_FINAL_MD, MOCK_MDT_FINAL_MD } from '../mockFinalDocs';
 import { SectionCard } from '../components/common/SectionCard';
@@ -42,6 +42,22 @@ const PAGE_CONFIG: Record<TemplateType, { title: string; description: string }> 
     }
 };
 
+const enforceObjectiveTone = (text: string): string => {
+    if (!text) return text;
+    const replacements: Array<[RegExp, string]> = [
+        [/我们科/g, '本科室'],
+        [/我们组/g, '本团队'],
+        [/我们/g, '本团队'],
+        [/本人/g, '该医师'],
+        [/我科/g, '本科室'],
+        [/我院/g, '本院'],
+    ];
+    let sanitized = replacements.reduce((acc, [pattern, replacement]) => acc.replace(pattern, replacement), text);
+    sanitized = sanitized.replace(/(^|[\s，。；、])我(?!们)/g, '$1本专科');
+    sanitized = sanitized.replace(/本专科团队/g, '本团队');
+    return sanitized;
+};
+
 // --- Main Generator Page Component ---
 export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const [inputs, setInputs] = useState<Partial<PreopInputs & DifficultCaseInputs>>({});
@@ -60,7 +76,13 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const [paused, setPaused] = useState(false);
     const [speed, setSpeed] = useState<0.5 | 0.75 | 1 | 1.5 | 2>(0.75);
     const [reasoningMode, setReasoningMode] = useState<ReasoningViewMode>('concise');
+    const [customDepartments, setCustomDepartments] = useState<string[]>([]);
     const blueprint = useMemo<ReasoningBlueprint>(() => buildReasoningBlueprint(mode, inputs), [mode, inputs]);
+    const registerCustomDepartment = React.useCallback((dept: string) => {
+        const normalized = (dept || '').trim();
+        if (!normalized) return;
+        setCustomDepartments(prev => (prev.includes(normalized) ? prev : [...prev, normalized]));
+    }, []);
     
     const computeDelay = (text: string) => {
         const n = (text || '').length;
@@ -86,6 +108,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         out = out.replace(/^(\s*)([\u4e00-\u9fa5A-Za-z]{1,20}\s*(住院医师|主治医师|副主任医师|主任医师|麻醉科.*?医师)[^\n]{0,30}?)(：|:)/gm, '$1**$2**$4');
         // Collapse >2 blank lines
         out = out.replace(/\n{3,}/g, '\n\n');
+        out = enforceObjectiveTone(out);
         return out;
     };
     const isDiscussionFull = generationStep === 'discussing';
@@ -177,6 +200,24 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         };
     }, [mode, inputs, participants, discussionMessages, editedDiscussion, finalRecord, draftRecord, qcResult]);
 
+    useEffect(() => {
+        if (discussionMessages.length) {
+            emitScrollToLatest();
+        }
+    }, [discussionMessages.length]);
+
+    useEffect(() => {
+        if (['discussing', 'editing', 'finalizing', 'finished'].includes(generationStep)) {
+            emitScrollToLatest();
+        }
+    }, [generationStep]);
+
+    useEffect(() => {
+        if (finalRecord || draftRecord) {
+            emitScrollToLatest();
+        }
+    }, [finalRecord, draftRecord]);
+
     const waitWhilePaused = async () => {
         while (paused) {
             await new Promise(r => setTimeout(r, 120));
@@ -231,7 +272,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
 
             // 进入“纪要提炼”：用AI将聊天记录转为结构化纪要
             const summary = await summarizeDiscussion(mode, inputs, finalMessages);
-            setEditedDiscussion(summary);
+            setEditedDiscussion(enforceObjectiveTone(summary));
             setGenerationStep('editing');
         } catch (e) {
             console.error(e);
@@ -373,7 +414,8 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             const hostSummary = findLastByRole(messagesLocal, '主持人')
                 || `拟行术式为${i.surgeryName || '—'}，请各专科于术前再次确认关键检查与风险对策。`;
 
-            return `# 推理过程\n\n## 患者概况\n${(i.progressNote || '—').slice(0, 300)}\n\n## 异常检查结果识别\n${formatList(abnormal)}\n\n## 术前危险因素分析及管理方案\n${formatList(riskFactors)}\n\n## 手术风险点讨论\n${formatList(surgeryRisks)}\n\n## 指南与资料建议\n${formatList(guidelineRefs)}\n\n## 综合结论\n- 拟行术式：${i.surgeryName || '—'}\n- 术前准备与随访要点：${planSentence}\n- 主持人总结：${hostSummary}`;
+            const summaryText = `# 推理过程\n\n## 患者概况\n${(i.progressNote || '—').slice(0, 300)}\n\n## 异常检查结果识别\n${formatList(abnormal)}\n\n## 术前危险因素分析及管理方案\n${formatList(riskFactors)}\n\n## 手术风险点讨论\n${formatList(surgeryRisks)}\n\n## 指南与资料建议\n${formatList(guidelineRefs)}\n\n## 综合结论\n- 拟行术式：${i.surgeryName || '—'}\n- 术前准备与随访要点：${planSentence}\n- 主持人总结：${hostSummary}`;
+            return enforceObjectiveTone(summaryText);
         }
 
         const d = inputsLocal as Partial<DifficultCaseInputs>;
@@ -407,7 +449,8 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             return sentence || '—';
         };
 
-        return `# 推理过程\n\n## 病例关键节点\n${(d.progressNote || '—').slice(0, 300)}\n\n## 异常检查与结局指标\n${formatList(abnormal)}\n\n## 专科风险焦点\n- 影像学：${describeRole('影像')}\n- 病理：${describeRole('病理')}\n- 放疗：${describeRole('放疗')}\n- 肿瘤内科：${describeRole('肿瘤内科')}\n- 外科评估：${describeRole('外科')}\n\n## 方案对比与管理路径\n${formatList(planHighlights)}\n\n## 指南/循证资料链接\n${formatList(guidelineRefs)}\n\n## 下一步计划\n${formatList(nextStep)}\n`;
+        const summaryText = `# 推理过程\n\n## 病例关键节点\n${(d.progressNote || '—').slice(0, 300)}\n\n## 异常检查与结局指标\n${formatList(abnormal)}\n\n## 专科风险焦点\n- 影像学：${describeRole('影像')}\n- 病理：${describeRole('病理')}\n- 放疗：${describeRole('放疗')}\n- 肿瘤内科：${describeRole('肿瘤内科')}\n- 外科评估：${describeRole('外科')}\n\n## 方案对比与管理路径\n${formatList(planHighlights)}\n\n## 指南/循证资料链接\n${formatList(guidelineRefs)}\n\n## 下一步计划\n${formatList(nextStep)}\n`;
+        return enforceObjectiveTone(summaryText);
     };
 
     const runDemoFallback = async (fromError = false) => {
@@ -435,7 +478,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         // 优先尝试线上提炼，其次本地提炼
         try {
             const summary = await summarizeDiscussion(mode, mockInputs, mock);
-            setEditedDiscussion(summary);
+            setEditedDiscussion(enforceObjectiveTone(summary));
             try {
                 const draft = await generateFinalReportWithFallback(mode, mockInputs, summary, participants);
                 const normalized = normalizeFinalMarkdown(draft);
@@ -539,23 +582,23 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                         step={1}
                         title="病历提取"
                         source="原始病历记录（系统提取）"
-                        description="粘贴首次病程记录，后续推理/文书共享。"
+                        description="粘贴首次病程记录，供推理与文书使用。"
                         defaultOpen
                         collapsible
                     >
                         <textarea
                             value={inputs.progressNote || ''}
                             onChange={e => handleInputChange('progressNote', e.target.value)}
-                            placeholder="建议包含主诉、现病史、查体、辅助检查等要点。"
+                            placeholder="建议包含主诉、现病史、查体、检查/检验要点。"
                             rows={8}
-                            className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y"
+                            className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y transition-smooth backdrop-blur-sm"
                         />
                     </SectionCard>
                     <SectionCard
                         step={2}
                         title="检查检验结果"
                         source="检查检验结果（系统提取）"
-                        description="集中填入影像、实验室、功能评估及异常指标。"
+                        description="汇总影像学、检验、功能评估及预警指标。"
                         defaultOpen
                         collapsible
                     >
@@ -563,7 +606,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                             <textarea
                                 value={inputs.preopSummary || ''}
                                 onChange={e => handleInputChange('preopSummary', e.target.value)}
-                                placeholder="至少涵盖影像、实验室、功能评估与危险信号。"
+                                placeholder="至少涵盖影像学、检验、功能评估及预警指标。"
                                 rows={8}
                                 className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y"
                             />
@@ -589,14 +632,14 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                     step={1}
                     title="病历提取"
                     source="原始病历记录（系统提取）"
-                    description="粘贴首次病程，突出现病史与关键检查。"
+                    description="粘贴首次病程，突出病史与关键检查。"
                     defaultOpen
                     collapsible
                 >
                     <textarea
                         value={inputs.progressNote || ''}
                         onChange={e => handleInputChange('progressNote', e.target.value)}
-                        placeholder="建议包含现病史、既往治疗和关键化验/影像。"
+                        placeholder="建议包含现病史、既往治疗及关键检验/影像。"
                         rows={8}
                         className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y"
                     />
@@ -605,14 +648,14 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                     step={2}
                     title="检查检验结果"
                     source="检查检验结果（系统提取）"
-                    description="补充病程小结、疗效评估或影像更新。"
+                    description="补充病程小结、疗效评估与影像更新。"
                     defaultOpen
                     collapsible
                 >
                     <textarea
                         value={(inputs as DifficultCaseInputs).progressSummary || ''}
                         onChange={e => handleInputChange('progressSummary', e.target.value)}
-                        placeholder="粘贴治疗经过、影像/病理更新、疗效评估要点。"
+                        placeholder="粘贴治疗经过、影像/病理更新与疗效评估要点。"
                         rows={8}
                         className="w-full p-3.5 border border-gray-300 rounded-xl shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60 focus:border-brand-blue text-base placeholder:text-gray-400 resize-y"
                     />
@@ -625,7 +668,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         <div className={layoutClasses}>
             {/* --- Left Panel: Input & Controls --- */}
             {!isDiscussionFull && (
-            <div className="bg-white rounded-lg shadow-md border border-gray-200 p-6 flex flex-col min-h-0">
+            <div className="glass shadow-soft rounded-xl border border-gray-200 p-6 flex flex-col min-h-0 card-hover transition-smooth">
                 <div className="flex justify-between items-start mb-6">
                     <div>
                         <h2 className="text-xl font-bold text-gray-800">{config.title}</h2>
@@ -634,23 +677,68 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                      <button
                         onClick={handleFillAndDemo}
                         className="flex-shrink-0 flex items-center text-sm bg-blue-50 text-brand-blue hover:bg-blue-100 font-semibold py-1.5 px-3 rounded-md transition-colors"
-                        title="一键填充并演示讨论过程"
+                        title="填充示例并演示"
                     >
                         <Icon name="fileSignature" className="h-4 w-4 mr-1.5" />
-                        示例演示
+                        填充示例
                     </button>
                 </div>
                 
                 <div className="flex-1 overflow-y-auto pr-2 space-y-4 min-h-0">
                     {renderInputs()}
                     <SectionCard
-                        title="参与科室与角色"
+                        title="联系人与科室"
                         source="人工修订讨论（医生输入）"
-                        description="支持模糊搜索、自定义科室并留痕。"
+                        description="支持模糊搜索与自定义科室。"
                         defaultOpen
                         collapsible
                     >
-                        <ParticipantsEditor participants={participants} setParticipants={setParticipants} />
+                        <div className="space-y-4">
+                            <DepartmentField
+                                label="所属科室"
+                                placeholder="如：普外科，支持拼音首字母检索"
+                                value={(inputs as any).physicianDepartment || ''}
+                                onChange={value => handleInputChange('physicianDepartment', value)}
+                                customDepartments={customDepartments}
+                                onRegisterDepartment={registerCustomDepartment}
+                            />
+                            <div className="grid gap-4 md:grid-cols-2">
+                                <div>
+                                    <label className="text-sm font-semibold text-gray-700">主持医师</label>
+                                    <input
+                                        type="text"
+                                        value={(inputs as any).physicianName || ''}
+                                        onChange={e => handleInputChange('physicianName', e.target.value)}
+                                        placeholder="填写主持人姓名"
+                                        className="mt-2 w-full rounded-xl border border-gray-300 p-3 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="text-sm font-semibold text-gray-700">职称/角色</label>
+                                    <input
+                                        type="text"
+                                        value={(inputs as any).physicianTitle || ''}
+                                        onChange={e => handleInputChange('physicianTitle', e.target.value)}
+                                        placeholder="如：主任医师/主持人"
+                                        className="mt-2 w-full rounded-xl border border-gray-300 p-3 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60"
+                                    />
+                                </div>
+                            </div>
+                        </div>
+                    </SectionCard>
+                    <SectionCard
+                        title="参与人员与角色"
+                        source="人工修订讨论（医生输入）"
+                        description="支持模糊搜索与自定义科室。"
+                        defaultOpen
+                        collapsible
+                    >
+                        <ParticipantsEditor
+                            participants={participants}
+                            setParticipants={setParticipants}
+                            customDepartments={customDepartments}
+                            onRegisterDepartment={registerCustomDepartment}
+                        />
                     </SectionCard>
                 </div>
                 
@@ -660,7 +748,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                     <button
                         onClick={handleGenerateDiscussion}
                         disabled={isGenerateDisabled || isLoading}
-                        className="w-full flex items-center justify-center bg-brand-green text-white font-semibold py-3.5 px-6 rounded-xl hover:bg-green-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors text-lg shadow-md"
+                        className="w-full flex items-center justify-center bg-brand-green text-white font-semibold py-3.5 px-6 rounded-xl hover:bg-green-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-smooth text-lg shadow-glow-green"
                     >
                          {isLoading && generationStep === 'discussing' ? <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" /> : <Icon name="sparkles" className="h-6 w-6 mr-3" />}
                         开始讨论
@@ -670,7 +758,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
             )}
 
             {/* --- Right Panel: Live Preview --- */}
-            <div className={`${isDiscussionFull ? 'lg:col-span-1' : ''} bg-white rounded-lg shadow-md border border-gray-200 h-full flex flex-col min-h-0`}>
+            <div className={`${isDiscussionFull ? 'lg:col-span-1' : ''} glass shadow-medium rounded-xl border border-gray-200 h-full flex flex-col min-h-0`}>
                 {generationStep === 'idle' && <IdlePlaceholder />}
                 {['discussing','editing','finalizing','finished'].includes(generationStep) && (
                     <DiscussionView 
@@ -778,7 +866,7 @@ const DiscussionMessageBubble = React.forwardRef<HTMLDivElement, { message: Disc
             <div className={`flex-shrink-0 h-9 w-9 rounded-full flex items-center justify-center font-bold text-white ${isHost ? 'order-2' : 'order-1'} ${message.color}`}>
                 {message.role.charAt(0)}
             </div>
-            <div className={`max-w-[84%] p-3 rounded-lg ${isHost ? 'order-1 bg-gradient-to-r from-blue-600 to-blue-500 text-white ring-1 ring-blue-300/40 shadow-lg' : 'order-2 bg-white border shadow-sm'}`}>
+            <div className={`max-w-[84%] p-3 rounded-lg transition-smooth ${isHost ? 'order-1 bg-gradient-to-r from-blue-600 to-blue-500 text-white ring-1 ring-blue-300/40 shadow-glow-blue' : 'order-2 glass border shadow-soft'}`}>
                  <div className={`text-[11px] font-semibold uppercase tracking-wider mb-1 ${isHost ? 'text-blue-100' : 'text-gray-600'}`}>{message.role}</div>
                  <div className={`${isHost ? 'text-[15px] md:text-[16px]' : ''} prose prose-sm text-inherit leading-relaxed whitespace-pre-wrap break-words`} dangerouslySetInnerHTML={renderedHtml} />
             </div>
@@ -852,7 +940,7 @@ const DiscussionView: React.FC<{
     }, [step]);
 
     const conciseItems = useMemo(() => buildConciseList(editedContent, blueprint.numberedSequence), [editedContent, blueprint.numberedSequence]);
-    const buttonLabel = mode === 'preop' ? '一键生成术前讨论记录' : '一键生成 MDT 讨论记录';
+    const buttonLabel = mode === 'preop' ? '生成术前讨论记录' : '生成 MDT 讨论记录';
     const disableGenerate = !editedContent || isLoading;
 
     return (
@@ -862,7 +950,7 @@ const DiscussionView: React.FC<{
                     step={3}
                     title="AI 推理过程"
                     source="AI 推理过程（模型生成）"
-                    description="模板化输出顺序：初步诊断→鉴别→检查→风险提示→干预。"
+                    description="按“诊断→鉴别→检查→风险→干预”输出。"
                     defaultOpen
                 >
                     <div className="flex flex-wrap items-center gap-2 mb-3">
@@ -872,33 +960,37 @@ const DiscussionView: React.FC<{
                             onClick={toggleEvidence}
                             className="text-xs px-3 py-1.5 rounded-full border border-gray-300 text-gray-600 hover:bg-gray-50"
                         >
-                            {showEvidence ? '隐藏证据面板' : '显示证据面板'}
+                            {showEvidence ? '隐藏证据' : '显示证据'}
                         </button>
                         <StatusBadge tone={step === 'editing' || step === 'finished' ? 'success' : step === 'discussing' ? 'info' : 'neutral'}>
-                            {step === 'editing' || step === 'finished' ? '可编辑' : step === 'discussing' ? '等待讨论结束' : '待生成'}
+                            {step === 'editing' || step === 'finished' ? '可编辑' : step === 'discussing' ? '生成中' : '待生成'}
                         </StatusBadge>
                     </div>
-                    {editedContent ? (
-                        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_280px]">
-                            <div className="space-y-3">
-                                {reasoningMode === 'concise' ? (
+                    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_300px]">
+                        <div className="space-y-3">
+                            {editedContent ? (
+                                reasoningMode === 'concise' ? (
                                     <ConciseReasoningView sequence={blueprint.numberedSequence} items={conciseItems} />
                                 ) : (
                                     <MarkdownEditor value={editedContent} onChange={onEdit} disabled={step === 'finalizing'} />
-                                )}
-                                {showEvidence && <EvidencePanel inputs={inputs} />}
+                                )
+                            ) : (
+                                <div className="rounded-lg border border-dashed border-gray-300 bg-gray-50 p-4 text-sm text-gray-600">
+                                    推理摘要将在讨论结束后自动生成。右侧已提前展示识别到的主病种及边界控制规则，可根据需要调整输入或补充证据。
+                                </div>
+                            )}
+                            {showEvidence && <EvidencePanel inputs={inputs} />}
+                            {editedContent && (
                                 <details className="text-xs text-gray-500">
                                     <summary className="cursor-pointer select-none">查看原始讨论记录</summary>
                                     <div className="mt-2 max-h-48 overflow-y-auto bg-gray-50 border rounded p-2 whitespace-pre-wrap">
                                         {rawTranscript || '（无原始讨论记录）'}
                                     </div>
                                 </details>
-                            </div>
-                            <BlueprintCard blueprint={blueprint} />
+                            )}
                         </div>
-                    ) : (
-                        <p className="text-sm text-gray-500">推理将在讨论完成后自动生成。</p>
-                    )}
+                        <BlueprintCard blueprint={blueprint} />
+                    </div>
                 </SectionCard>
 
                 <SectionCard
@@ -906,7 +998,7 @@ const DiscussionView: React.FC<{
                     step={4}
                     title="医师讨论"
                     source="人工修订讨论（医生输入）"
-                    description="顺序：主持 → 专科 → 主持总结，可随时暂停与倍速。"
+                    description="顺序：主持→专科→总结；支持暂停与倍速。"
                     defaultOpen
                 >
                     {step === 'discussing' && (
@@ -926,7 +1018,7 @@ const DiscussionView: React.FC<{
                                 <option value={1.5}>1.5x</option>
                                 <option value={2}>2x</option>
                             </select>
-                            <StatusBadge tone="info">实时生成中</StatusBadge>
+                            <StatusBadge tone="info">生成中</StatusBadge>
                         </div>
                     )}
                     <div ref={discussionListRef} className="max-h-[420px] overflow-y-auto pr-2">
@@ -969,7 +1061,7 @@ const DiscussionView: React.FC<{
                         <button
                             onClick={onGenerateRecord}
                             disabled={disableGenerate}
-                            className="w-full flex items-center justify-center bg-brand-blue text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-600 disabled:bg-gray-300 transition-colors text-lg"
+                            className="w-full flex items-center justify-center bg-brand-blue text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-600 disabled:bg-gray-300 transition-smooth text-lg shadow-glow-blue"
                         >
                             {isLoading && step === 'finalizing' ? (
                                 <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" />
@@ -1055,9 +1147,13 @@ const QCReviewView: React.FC<{ result: ComplexQCResult; onConfirm: () => void; o
     );
 };
 
-const ParticipantsEditor: React.FC<{ participants: Attendee[]; setParticipants: (p: Attendee[]) => void; }> = ({ participants, setParticipants }) => {
+const ParticipantsEditor: React.FC<{
+    participants: Attendee[];
+    setParticipants: (p: Attendee[]) => void;
+    customDepartments: string[];
+    onRegisterDepartment: (dept: string) => void;
+}> = ({ participants, setParticipants, customDepartments, onRegisterDepartment }) => {
     const [draft, setDraft] = useState<Partial<Attendee>>({ role: Role.SURGEON as any });
-    const [customDepartments, setCustomDepartments] = useState<string[]>([]);
 
     const departmentPool = useMemo<DepartmentDictionaryItem[]>(() => (
         [
@@ -1080,7 +1176,7 @@ const ParticipantsEditor: React.FC<{ participants: Attendee[]; setParticipants: 
         if (departmentPool.some(item => item.name === dept)) return true;
         const confirmed = window.confirm('该科室不在标准列表，是否新增自定义科室？');
         if (confirmed) {
-            setCustomDepartments(prev => [...prev, dept]);
+            onRegisterDepartment(dept);
         }
         return confirmed;
     };
@@ -1115,7 +1211,7 @@ const ParticipantsEditor: React.FC<{ participants: Attendee[]; setParticipants: 
             <div className="grid grid-cols-5 gap-2">
                 <input placeholder="姓名" className="border rounded px-2 py-1 text-sm col-span-1" value={draft.name||''} onChange={e=>setDraft({...draft, name: e.target.value})} />
                 <div className="col-span-1">
-                    <input placeholder="科室（可输拼音）" className="border rounded px-2 py-1 text-sm w-full" value={draft.department||''} onChange={e=>setDraft({...draft, department: e.target.value})} />
+                    <input placeholder="科室（支持拼音）" className="border rounded px-2 py-1 text-sm w-full" value={draft.department||''} onChange={e=>setDraft({...draft, department: e.target.value})} />
                     {suggestions.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                             {suggestions.map(item => (
@@ -1131,13 +1227,107 @@ const ParticipantsEditor: React.FC<{ participants: Attendee[]; setParticipants: 
                         </div>
                     )}
                 </div>
-                <input placeholder="职称" className="border rounded px-2 py-1 text-sm col-span-1" value={draft.title||''} onChange={e=>setDraft({...draft, title: e.target.value})} />
+                <input placeholder="专业技术职务" className="border rounded px-2 py-1 text-sm col-span-1" value={draft.title||''} onChange={e=>setDraft({...draft, title: e.target.value})} />
                 <select className="border rounded px-2 py-1 text-sm col-span-1" value={draft.role as any} onChange={e=>setDraft({...draft, role: e.target.value as Role})}>
                     {Object.values(Role).map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
                 <button onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-gray-50">添加</button>
             </div>
             <p className="text-[11px] text-gray-500">支持输入拼音首字母（如“pwg”）快速匹配科室。</p>
+        </div>
+    );
+};
+
+interface DepartmentFieldProps {
+    label: string;
+    value: string;
+    onChange: (value: string) => void;
+    placeholder?: string;
+    customDepartments: string[];
+    onRegisterDepartment: (dept: string) => void;
+}
+
+const DepartmentField: React.FC<DepartmentFieldProps> = ({
+    label,
+    value,
+    onChange,
+    placeholder,
+    customDepartments,
+    onRegisterDepartment,
+}) => {
+    const [open, setOpen] = useState(false);
+    const keyword = (value || '').trim();
+    const normalized = keyword.toLowerCase();
+    const departmentPool = useMemo<DepartmentDictionaryItem[]>(() => ([
+        ...DEPARTMENT_DICTIONARY,
+        ...customDepartments.map(name => ({ name, shortcuts: [] })),
+    ]), [customDepartments]);
+    const suggestions = useMemo(() => {
+        if (!normalized) {
+            return departmentPool.slice(0, 6);
+        }
+        return departmentPool.filter(item =>
+            item.name.includes(keyword) ||
+            item.shortcuts.some(sc => sc.toLowerCase().startsWith(normalized))
+        ).slice(0, 6);
+    }, [departmentPool, keyword, normalized]);
+    const isKnown = keyword ? departmentPool.some(item => item.name === keyword) : false;
+
+    const handleSelect = (dept: string) => {
+        onChange(dept);
+        setOpen(false);
+    };
+
+    const handleAddCustom = () => {
+        if (!keyword) return;
+        if (departmentPool.some(item => item.name === keyword)) return;
+        const confirmed = window.confirm(`未在字典中找到“${keyword}”，是否新增自定义科室？`);
+        if (confirmed) {
+            onRegisterDepartment(keyword);
+        }
+    };
+
+    return (
+        <div className="relative">
+            <label className="block text-sm font-semibold text-gray-700">
+                {label}
+                <input
+                    type="text"
+                    value={value}
+                    onChange={e => onChange(e.target.value)}
+                    onFocus={() => setOpen(true)}
+                    onBlur={() => setTimeout(() => setOpen(false), 120)}
+                    placeholder={placeholder}
+                    className="mt-2 w-full rounded-xl border border-gray-300 p-3 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60"
+                />
+            </label>
+            {open && suggestions.length > 0 && (
+                <div className="absolute z-20 mt-1 w-full rounded-xl border border-gray-100 bg-white shadow-lg">
+                    {suggestions.map(item => (
+                        <button
+                            key={item.name}
+                            type="button"
+                            onMouseDown={event => event.preventDefault()}
+                            onClick={() => handleSelect(item.name)}
+                            className="flex w-full items-center justify-between px-3 py-2 text-sm text-gray-700 hover:bg-gray-50"
+                        >
+                            <span>{item.name}</span>
+                            {item.shortcuts.length > 0 && (
+                                <span className="text-xs text-gray-400">{item.shortcuts.join(' / ')}</span>
+                            )}
+                        </button>
+                    ))}
+                </div>
+            )}
+            {!isKnown && keyword && (
+                <button
+                    type="button"
+                    onClick={handleAddCustom}
+                    className="mt-2 text-xs font-semibold text-brand-blue hover:underline"
+                >
+                    新增“{keyword}”到科室字典
+                </button>
+            )}
         </div>
     );
 };
@@ -1153,8 +1343,8 @@ const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInput
         <div className="bg-white border rounded-lg p-3">
             <div className="flex items-center justify-between mb-2">
                 <div className="space-x-2">
-                    <button onClick={() => setTab('progress')} className={`text-xs px-2 py-1 rounded ${tab==='progress'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>首次病程记录</button>
-                    <button onClick={() => setTab('summary')} className={`text-xs px-2 py-1 rounded ${tab==='summary'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>{(inputs as any).preopSummary ? '术前检查及化验结果' : '病程小结'}</button>
+                    <button onClick={() => setTab('progress')} className={`text-xs px-2 py-1 rounded ${tab==='progress'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>首次病程</button>
+                    <button onClick={() => setTab('summary')} className={`text-xs px-2 py-1 rounded ${tab==='summary'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>{(inputs as any).preopSummary ? '检查/检验' : '病程小结'}</button>
                 </div>
                 <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制全文</button>
             </div>
@@ -1165,8 +1355,10 @@ const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInput
 
 const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; mode: TemplateType }> = ({ record, manualRecord, mode }) => {
     const [tab, setTab] = useState<'ai' | 'manual'>('ai');
-    const aiRendered = useMemo(() => ({ __html: marked.parse(record || '') as string }), [record]);
-    const manualRendered = useMemo(() => ({ __html: marked.parse(manualRecord || '') as string }), [manualRecord]);
+    const aiHtml = useMemo(() => marked.parse(record || '') as string, [record]);
+    const manualHtml = useMemo(() => marked.parse(manualRecord || '') as string, [manualRecord]);
+    const aiRendered = useMemo(() => ({ __html: aiHtml }), [aiHtml]);
+    const manualRendered = useMemo(() => ({ __html: manualHtml }), [manualHtml]);
     const current = tab === 'ai' ? record : manualRecord;
     const rendered = tab === 'ai' ? aiRendered : manualRendered;
 
@@ -1174,12 +1366,26 @@ const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; m
         if (!current) return;
         try { await navigator.clipboard.writeText(current); } catch {}
     };
-    const title = mode === 'preop' ? '术前讨论记录模版预览' : 'MDT 讨论记录模版预览';
+
+    const handleExport = (format: 'word' | 'pdf') => {
+        if (!current?.trim()) return;
+        const html = tab === 'ai' ? aiHtml : manualHtml;
+        if (!html.trim()) return;
+        const wrapped = `<div class="prose max-w-none">${html}</div>`;
+        const suffix = tab === 'ai' ? 'AI' : 'Manual';
+        if (format === 'word') {
+            exportWordFromHtml(wrapped, `${mode}-record-${suffix}.doc`);
+        } else {
+            printHtml(wrapped);
+        }
+    };
+
+    const title = mode === 'preop' ? '术前讨论记录（预览）' : 'MDT 讨论记录（预览）';
     return (
         <div className="bg-white border rounded-lg p-3">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <h4 className="font-semibold text-sm text-gray-700">{title}</h4>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <div className="inline-flex text-xs rounded-full border overflow-hidden">
                         <button
                             type="button"
@@ -1196,7 +1402,13 @@ const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; m
                             人工修订
                         </button>
                     </div>
-                    {current && <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制当前版本</button>}
+                    {current && (
+                        <div className="flex items-center gap-1">
+                            <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">复制</button>
+                            <button onClick={() => handleExport('word')} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">导出 Word</button>
+                            <button onClick={() => handleExport('pdf')} className="text-xs px-2 py-1 border rounded hover:bg-gray-50">导出 PDF</button>
+                        </div>
+                    )}
                 </div>
             </div>
             {current ? (
@@ -1210,8 +1422,8 @@ const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; m
 
 const ModeToggle: React.FC<{ mode: ReasoningViewMode; onChange: (mode: ReasoningViewMode) => void }> = ({ mode, onChange }) => (
     <div className="inline-flex text-xs rounded-full border overflow-hidden">
-        <button onClick={() => onChange('concise')} className={`px-3 py-1.5 ${mode === 'concise' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>条理化模式</button>
-        <button onClick={() => onChange('detailed')} className={`px-3 py-1.5 ${mode === 'detailed' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>详版模式</button>
+        <button onClick={() => onChange('concise')} className={`px-3 py-1.5 ${mode === 'concise' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>条理化</button>
+        <button onClick={() => onChange('detailed')} className={`px-3 py-1.5 ${mode === 'detailed' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>详细</button>
     </div>
 );
 
