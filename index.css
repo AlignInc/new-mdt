@@ -11,89 +11,85 @@ body {
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  background-color: #ffffff;
+  color: #1e293b;
 }
 
 #root > div {
   height: 100%;
 }
 
+/* Professional Typography - High Contrast */
+h1, h2, h3, h4, h5, h6 {
+  color: #0f172a;
+  font-weight: 600;
+}
+
+p {
+  color: #334155;
+}
+
+/* Override Tailwind gray colors with high contrast variants */
+.text-gray-500 {
+  color: #64748b !important;
+}
+
+.text-gray-600 {
+  color: #475569 !important;
+}
+
+.text-gray-700 {
+  color: #334155 !important;
+}
+
+.text-gray-800 {
+  color: #1e293b !important;
+}
+
+.text-gray-900 {
+  color: #0f172a !important;
+}
+
 /* ========================================
-   Glassmorphism & Modern Effects
+   Professional Glass Effects & Cards
    ======================================== */
 
-/* 毛玻璃背景 - 用于卡片和模态框 */
+/* Professional card - high contrast, clean */
 .glass {
-  background: rgba(255, 255, 255, 0.7);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.1);
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
 }
 
 .glass-dark {
-  background: rgba(17, 24, 39, 0.7);
+  background: rgba(15, 23, 42, 0.95);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+  color: #f8fafc;
 }
 
 .glass-blue {
-  background: rgba(59, 130, 246, 0.1);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(59, 130, 246, 0.2);
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  box-shadow: 0 1px 2px 0 rgba(59, 130, 246, 0.05);
 }
 
-/* 渐变背景 */
+/* Professional Gradients */
 .gradient-bg {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
+/* Desktop: Clean, professional subtle gradient */
 .gradient-bg-subtle {
-  background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 50%, #f1f5f9 100%);
 }
 
-/* Mobile-optimized: pure white background */
+/* Mobile: Pure white for maximum clarity */
 @media (max-width: 768px) {
   .gradient-bg-subtle {
     background: #ffffff !important;
-  }
-}
-
-/* Mobile bright backgrounds - new utility classes */
-.mobile-bg-white {
-  background-color: #f9fafb;
-}
-
-.mobile-bg-light {
-  background-color: #ffffff;
-}
-
-.mobile-bg-card {
-  background-color: #ffffff;
-}
-
-@media (max-width: 768px) {
-  .mobile-bg-white,
-  .mobile-bg-light,
-  .mobile-bg-card {
-    background-color: #ffffff !important;
-  }
-
-  /* Force white backgrounds on mobile for common patterns */
-  .glass {
-    background: #ffffff !important;
-    border: 1px solid rgba(229, 231, 235, 0.8);
-  }
-
-  .glass-dark {
-    background: rgba(30, 41, 59, 0.98) !important;
-  }
-
-  .glass-blue {
-    background: rgba(239, 246, 255, 1) !important;
-    border: 1px solid rgba(147, 197, 253, 0.3);
   }
 }
 
@@ -309,32 +305,52 @@ body {
 }
 
 /* ========================================
-   Prose & Content Styling
+   Professional Prose & Content - High Contrast
    ======================================== */
 
 .prose {
-  color: #374151;
+  color: #334155;
   max-width: 65ch;
+  line-height: 1.75;
 }
 
 .prose h1, .prose h2, .prose h3, .prose h4 {
-  color: #111827;
+  color: #0f172a;
   font-weight: 700;
   line-height: 1.3;
   margin-top: 1.5em;
   margin-bottom: 0.75em;
+  letter-spacing: -0.025em;
+}
+
+.prose h1 {
+  font-size: 2.25em;
+}
+
+.prose h2 {
+  font-size: 1.875em;
+}
+
+.prose h3 {
+  font-size: 1.5em;
 }
 
 .prose p {
   margin-top: 0.75em;
   margin-bottom: 0.75em;
-  line-height: 1.75;
+  color: #334155;
+}
+
+.prose strong {
+  color: #1e293b;
+  font-weight: 600;
 }
 
 .prose ul, .prose ol {
   padding-left: 1.5em;
   margin-top: 0.75em;
   margin-bottom: 0.75em;
+  color: #334155;
 }
 
 .prose li {
@@ -343,29 +359,50 @@ body {
 }
 
 .prose code {
-  background: #f3f4f6;
+  background: #f1f5f9;
+  color: #0f172a;
   padding: 0.2em 0.4em;
   border-radius: 0.25rem;
   font-size: 0.875em;
   font-family: 'Monaco', 'Courier New', monospace;
+  border: 1px solid #e2e8f0;
 }
 
 .prose pre {
-  background: #1f2937;
-  color: #f9fafb;
+  background: #0f172a;
+  color: #f8fafc;
   padding: 1em;
   border-radius: 0.5rem;
   overflow-x: auto;
   margin-top: 1em;
   margin-bottom: 1em;
+  border: 1px solid #1e293b;
+}
+
+.prose pre code {
+  background: transparent;
+  color: inherit;
+  padding: 0;
+  border: none;
 }
 
 .prose blockquote {
   border-left: 4px solid #3b82f6;
   padding-left: 1em;
   font-style: italic;
-  color: #6b7280;
+  color: #475569;
   margin: 1em 0;
+}
+
+.prose a {
+  color: #007aff;
+  text-decoration: underline;
+  text-decoration-color: #93c5fd;
+}
+
+.prose a:hover {
+  color: #0066cc;
+  text-decoration-color: #60a5fa;
 }
 
 /* ========================================
@@ -388,6 +425,51 @@ body {
 }
 
 /* ========================================
+   Desktop Professional Color Enhancements
+   ======================================== */
+
+/* Ensure high contrast on all screen sizes */
+@media (min-width: 769px) {
+  /* Professional desktop backgrounds */
+  .glass {
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+  }
+
+  .glass-blue {
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+  }
+
+  /* High contrast text for desktop */
+  .text-gray-500 {
+    color: #64748b !important;
+  }
+
+  .text-gray-600 {
+    color: #475569 !important;
+  }
+
+  .text-gray-700 {
+    color: #334155 !important;
+  }
+
+  .text-gray-800 {
+    color: #1e293b !important;
+  }
+
+  /* Ensure readable body text */
+  body {
+    color: #334155;
+  }
+
+  /* High contrast headings */
+  h1, h2, h3, h4, h5, h6 {
+    color: #0f172a;
+  }
+}
+
+/* ========================================
    Responsive Helpers & Mobile Optimizations
    ======================================== */
 
@@ -399,31 +481,27 @@ body {
   }
 }
 
-/* Mobile-specific optimizations */
+/* Mobile-specific optimizations - Clean and Clear */
 @media (max-width: 768px) {
-  /* Reduce glass blur for better mobile performance and increase opacity for better readability */
+  /* Mobile glass effects - clean white */
   .glass {
-    background: rgba(255, 255, 255, 0.95);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.5);
+    background: #ffffff !important;
+    border: 1px solid #e2e8f0;
+    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
   }
 
   .glass-dark {
-    background: rgba(30, 41, 59, 0.95);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(255, 255, 255, 0.15);
+    background: rgba(15, 23, 42, 0.98) !important;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
   }
 
   .glass-blue {
-    background: rgba(239, 246, 255, 0.95);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
-    border: 1px solid rgba(59, 130, 246, 0.3);
+    background: #eff6ff !important;
+    border: 1px solid #bfdbfe;
   }
 
-  /* FORCE white/light backgrounds on ALL gray variants */
+  /* Force white backgrounds on mobile */
   .bg-gray-50,
   .bg-gray-100,
   .bg-gray-200 {
@@ -432,34 +510,20 @@ body {
 
   .bg-gray-300,
   .bg-gray-400 {
-    background-color: #f5f5f5 !important;
+    background-color: #f8fafc !important;
   }
 
-  /* Override hover states */
-  .hover\:bg-gray-50:hover,
-  .hover\:bg-gray-100:hover {
-    background-color: #f8f9fa !important;
+  /* Higher contrast text on mobile */
+  .text-gray-500 {
+    color: #475569 !important;
   }
 
-  .hover\:bg-gray-200:hover,
-  .hover\:bg-gray-300:hover {
-    background-color: #f0f0f0 !important;
+  .text-gray-600 {
+    color: #334155 !important;
   }
 
-  /* Disabled states */
-  .disabled\:bg-gray-100:disabled,
-  .disabled\:bg-gray-300:disabled,
-  .disabled\:bg-gray-400:disabled {
-    background-color: #e5e5e5 !important;
-  }
-
-  /* Force remove any remaining gray tints */
-  [class*="bg-gray"] {
-    background-color: #ffffff !important;
-  }
-
-  [class*="bg-gray"]:not(.bg-gray-600):not(.bg-gray-700):not(.bg-gray-800):not(.bg-gray-900) {
-    background-color: #ffffff !important;
+  .text-gray-700 {
+    color: #1e293b !important;
   }
 
   /* Increase touch targets to minimum 44x44px (iOS HIG) */
@@ -525,55 +589,41 @@ body {
   }
 }
 
-/* Small mobile devices (< 640px) */
+/* Small mobile devices (< 640px) - Maximum Clarity */
 @media (max-width: 640px) {
-  /* Further reduce glass effects and increase opacity for better readability */
+  /* Clean white cards */
   .glass {
-    background: rgba(255, 255, 255, 0.98);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background: #ffffff !important;
   }
 
   .glass-dark {
-    background: rgba(30, 41, 59, 0.98);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background: rgba(15, 23, 42, 1) !important;
   }
 
   .glass-blue {
-    background: rgba(239, 246, 255, 0.98);
-    backdrop-filter: blur(6px);
-    -webkit-backdrop-filter: blur(6px);
+    background: #eff6ff !important;
   }
 
-  /* Even brighter gray backgrounds for small screens */
-  .bg-gray-50 {
-    background-color: #ffffff !important;
-  }
-
-  .bg-gray-100 {
-    background-color: #fafbfc !important;
-  }
-
-  .bg-gray-200 {
-    background-color: #f0f2f5 !important;
-  }
-
-  /* Smaller font sizes for very small screens */
+  /* Font size optimization */
   html {
     font-size: 14px;
   }
 
-  /* Tighter spacing and better contrast */
+  /* High contrast text */
   .prose {
     font-size: 0.9rem;
-    color: #111827;
+    color: #1e293b;
   }
 
   .prose h1,
   .prose h2,
   .prose h3 {
     color: #0f172a;
+  }
+
+  /* Ensure all text is readable */
+  body {
+    color: #1e293b;
   }
 
   /* Minimal shadows */
@@ -774,26 +824,63 @@ textarea {
   }
 }
 
-/* Dark mode optimizations for mobile */
+/* Dark mode - High Contrast Professional */
 @media (prefers-color-scheme: dark) {
+  body {
+    background-color: #0f172a;
+    color: #e2e8f0;
+  }
+
   .glass {
-    background: rgba(31, 41, 55, 0.7);
+    background: rgba(30, 41, 59, 0.95);
     border-color: rgba(255, 255, 255, 0.1);
+    color: #e2e8f0;
   }
 
   .glass-blue {
-    background: rgba(37, 99, 235, 0.1);
-    border-color: rgba(96, 165, 250, 0.2);
+    background: rgba(30, 58, 138, 0.3);
+    border-color: rgba(96, 165, 250, 0.3);
+    color: #e2e8f0;
   }
 
-  /* Better text contrast in dark mode */
+  .gradient-bg-subtle {
+    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
+  }
+
+  /* High contrast text in dark mode */
   .prose {
-    color: #e5e7eb;
+    color: #e2e8f0;
   }
 
   .prose h1,
   .prose h2,
   .prose h3 {
-    color: #f9fafb;
+    color: #f8fafc;
+  }
+
+  .prose code {
+    background: #1e293b;
+    color: #f8fafc;
+    border-color: #334155;
+  }
+
+  .text-gray-500 {
+    color: #94a3b8 !important;
+  }
+
+  .text-gray-600 {
+    color: #cbd5e1 !important;
+  }
+
+  .text-gray-700 {
+    color: #e2e8f0 !important;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: #f8fafc;
+  }
+
+  p {
+    color: #e2e8f0;
   }
 }

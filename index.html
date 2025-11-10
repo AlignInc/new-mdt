@@ -84,13 +84,14 @@
         transform: translateY(0) scale(1);
         transition: all 400ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
       }
-      /* Styles for rendered markdown */
+      /* Styles for rendered markdown - High Contrast */
       .prose {
-        color: #334155;
+        color: #1e293b;
         line-height: 1.6;
         font-size: 0.9rem;
       }
       .prose h1, .prose h2, .prose h3 {
+        color: #0f172a;
         font-weight: 700;
         margin-top: 1.2em;
         margin-bottom: 0.5em;
@@ -99,9 +100,11 @@
       .prose h2 { font-size: 1.25rem; }
       .prose h3 { font-size: 1.1rem; }
       .prose p {
+        color: #334155;
         margin-bottom: 0.8em;
       }
       .prose strong {
+        color: #1e293b;
         font-weight: 600;
       }
       .prose ul, .prose ol {
@@ -127,35 +130,41 @@
         margin: 1em 0;
       }
       .prose th, .prose td {
-        border: 1px solid #d1d5db;
+        border: 1px solid #cbd5e1;
         padding: 0.5rem 0.75rem;
+        color: #1e293b;
       }
       .prose th {
-        background-color: #f3f4f6;
+        background-color: #f1f5f9;
         font-weight: 600;
+        color: #0f172a;
       }
       .prose tr:nth-child(even) {
-        background-color: #f9fafb;
+        background-color: #f8fafc;
       }
       .prose code {
-        background-color: #e5e7eb;
+        background-color: #f1f5f9;
+        color: #0f172a;
         padding: 0.2em 0.4em;
         margin: 0;
         font-size: 85%;
         border-radius: 3px;
         font-family: monospace;
+        border: 1px solid #e2e8f0;
       }
       .prose pre {
-        background-color: #1f2937;
-        color: #f3f4f6;
+        background-color: #0f172a;
+        color: #f8fafc;
         padding: 1em;
         border-radius: 0.5rem;
         overflow-x: auto;
+        border: 1px solid #1e293b;
       }
       .prose pre code {
         background-color: transparent;
         color: inherit;
         padding: 0;
+        border: none;
       }
     </style>
 <link rel="stylesheet" href="/index.css">
