@@ -1,5 +1,5 @@
 /* ========================================
-   Base Layout & Reset
+   Modern Bright Background + Dark Text + Glass Effects
    ======================================== */
 html, body, #root {
   height: 100%;
@@ -7,94 +7,113 @@ html, body, #root {
 
 body {
   margin: 0;
-  overflow: hidden; /* prevent window-level scrollbar; inner panes handle scroll */
+  overflow: hidden;
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Helvetica Neue', Arial, sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  background-color: #ffffff;
-  color: #1e293b;
+  /* Bright gradient background */
+  background: linear-gradient(135deg, #e0f2fe 0%, #f0f9ff 25%, #fef3c7 50%, #fce7f3 75%, #f3e8ff 100%);
+  background-attachment: fixed;
+  color: #0f172a;
 }
 
 #root > div {
   height: 100%;
 }
 
-/* Professional Typography - High Contrast */
+/* Deep dark text - maximum contrast */
 h1, h2, h3, h4, h5, h6 {
-  color: #0f172a;
-  font-weight: 600;
+  color: #0a0a0a;
+  font-weight: 700;
+  letter-spacing: -0.025em;
 }
 
 p {
-  color: #334155;
+  color: #1e293b;
+  line-height: 1.7;
 }
 
-/* Override Tailwind gray colors with high contrast variants */
+/* Deep text colors - high contrast on bright background */
 .text-gray-500 {
-  color: #64748b !important;
-}
-
-.text-gray-600 {
   color: #475569 !important;
 }
 
-.text-gray-700 {
+.text-gray-600 {
   color: #334155 !important;
 }
 
-.text-gray-800 {
+.text-gray-700 {
   color: #1e293b !important;
 }
 
-.text-gray-900 {
+.text-gray-800 {
   color: #0f172a !important;
 }
 
-/* ========================================
-   Professional Glass Effects & Cards
-   ======================================== */
-
-/* Professional card - high contrast, clean */
-.glass {
-  background: #ffffff;
-  border: 1px solid #e2e8f0;
-  box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+.text-gray-900 {
+  color: #0a0a0a !important;
 }
 
+/* ========================================
+   Beautiful Glassmorphism Effects
+   ======================================== */
+
+/* Main glass card - frosted glass effect */
+.glass {
+  background: rgba(255, 255, 255, 0.75);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    0 8px 32px 0 rgba(31, 38, 135, 0.15),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.8);
+}
+
+/* Dark sidebar glass */
 .glass-dark {
-  background: rgba(15, 23, 42, 0.95);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+  background: rgba(15, 23, 42, 0.85);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  box-shadow:
+    0 8px 32px 0 rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
   color: #f8fafc;
 }
 
+/* Blue tinted glass */
 .glass-blue {
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
-  box-shadow: 0 1px 2px 0 rgba(59, 130, 246, 0.05);
+  background: rgba(239, 246, 255, 0.8);
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(147, 197, 253, 0.5);
+  box-shadow:
+    0 8px 32px 0 rgba(59, 130, 246, 0.12),
+    inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
 }
 
-/* Professional Gradients */
+/* Bright Colorful Gradients */
 .gradient-bg {
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
-/* Desktop: Clean, professional subtle gradient */
+/* Beautiful bright gradient background */
 .gradient-bg-subtle {
-  background: linear-gradient(135deg, #ffffff 0%, #f8fafc 50%, #f1f5f9 100%);
-}
-
-/* Mobile: Pure white for maximum clarity */
-@media (max-width: 768px) {
-  .gradient-bg-subtle {
-    background: #ffffff !important;
-  }
+  background: linear-gradient(
+    135deg,
+    #e0f2fe 0%,
+    #f0f9ff 20%,
+    #fef3c7 40%,
+    #fce7f3 60%,
+    #f3e8ff 80%,
+    #e0f2fe 100%
+  );
+  background-attachment: fixed;
 }
 
 .gradient-bg-medical {
-  background: linear-gradient(135deg, #e0f7fa 0%, #b2ebf2 50%, #80deea 100%);
+  background: linear-gradient(135deg, #dbeafe 0%, #bfdbfe 50%, #93c5fd 100%);
+  background-attachment: fixed;
 }
 
 /* 动态渐变背景 */
@@ -305,22 +324,22 @@ p {
 }
 
 /* ========================================
-   Professional Prose & Content - High Contrast
+   Dark Text Content on Bright Background
    ======================================== */
 
 .prose {
-  color: #334155;
+  color: #1e293b;
   max-width: 65ch;
-  line-height: 1.75;
+  line-height: 1.8;
 }
 
 .prose h1, .prose h2, .prose h3, .prose h4 {
-  color: #0f172a;
+  color: #0a0a0a;
   font-weight: 700;
   line-height: 1.3;
   margin-top: 1.5em;
   margin-bottom: 0.75em;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.03em;
 }
 
 .prose h1 {
@@ -338,19 +357,19 @@ p {
 .prose p {
   margin-top: 0.75em;
   margin-bottom: 0.75em;
-  color: #334155;
+  color: #1e293b;
 }
 
 .prose strong {
-  color: #1e293b;
-  font-weight: 600;
+  color: #0f172a;
+  font-weight: 700;
 }
 
 .prose ul, .prose ol {
   padding-left: 1.5em;
   margin-top: 0.75em;
   margin-bottom: 0.75em;
-  color: #334155;
+  color: #1e293b;
 }
 
 .prose li {
@@ -359,24 +378,28 @@ p {
 }
 
 .prose code {
-  background: #f1f5f9;
-  color: #0f172a;
-  padding: 0.2em 0.4em;
-  border-radius: 0.25rem;
+  background: rgba(255, 255, 255, 0.9);
+  color: #0a0a0a;
+  padding: 0.25em 0.5em;
+  border-radius: 0.375rem;
   font-size: 0.875em;
   font-family: 'Monaco', 'Courier New', monospace;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
 }
 
 .prose pre {
-  background: #0f172a;
+  background: rgba(15, 23, 42, 0.95);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   color: #f8fafc;
-  padding: 1em;
-  border-radius: 0.5rem;
+  padding: 1.25em;
+  border-radius: 0.75rem;
   overflow-x: auto;
   margin-top: 1em;
   margin-bottom: 1em;
-  border: 1px solid #1e293b;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
 }
 
 .prose pre code {
@@ -384,25 +407,30 @@ p {
   color: inherit;
   padding: 0;
   border: none;
+  box-shadow: none;
 }
 
 .prose blockquote {
   border-left: 4px solid #3b82f6;
-  padding-left: 1em;
+  padding-left: 1.25em;
   font-style: italic;
   color: #475569;
   margin: 1em 0;
+  background: rgba(255, 255, 255, 0.5);
+  padding: 1em 1em 1em 1.25em;
+  border-radius: 0.5rem;
 }
 
 .prose a {
-  color: #007aff;
+  color: #0066cc;
   text-decoration: underline;
-  text-decoration-color: #93c5fd;
+  text-decoration-color: #60a5fa;
+  font-weight: 500;
 }
 
 .prose a:hover {
-  color: #0066cc;
-  text-decoration-color: #60a5fa;
+  color: #004c99;
+  text-decoration-color: #3b82f6;
 }
 
 /* ========================================
@@ -425,47 +453,36 @@ p {
 }
 
 /* ========================================
-   Desktop Professional Color Enhancements
+   Desktop - Full Glass Effect Beauty
    ======================================== */
 
-/* Ensure high contrast on all screen sizes */
 @media (min-width: 769px) {
-  /* Professional desktop backgrounds */
+  /* Beautiful glassmorphism on desktop */
   .glass {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
+    background: rgba(255, 255, 255, 0.75);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.5);
   }
 
   .glass-blue {
-    background: #eff6ff;
-    border: 1px solid #bfdbfe;
+    background: rgba(239, 246, 255, 0.8);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid rgba(147, 197, 253, 0.5);
   }
 
-  /* High contrast text for desktop */
-  .text-gray-500 {
-    color: #64748b !important;
-  }
-
-  .text-gray-600 {
-    color: #475569 !important;
-  }
-
-  .text-gray-700 {
-    color: #334155 !important;
-  }
-
-  .text-gray-800 {
-    color: #1e293b !important;
-  }
-
-  /* Ensure readable body text */
+  /* Deep dark text */
   body {
-    color: #334155;
+    color: #0f172a;
   }
 
-  /* High contrast headings */
   h1, h2, h3, h4, h5, h6 {
-    color: #0f172a;
+    color: #0a0a0a;
+  }
+
+  p {
+    color: #1e293b;
   }
 }
 
@@ -481,49 +498,55 @@ p {
   }
 }
 
-/* Mobile-specific optimizations - Clean and Clear */
+/* Mobile - Glass Effects with Bright Background */
 @media (max-width: 768px) {
-  /* Mobile glass effects - clean white */
+  /* Glass effects on mobile */
   .glass {
-    background: #ffffff !important;
-    border: 1px solid #e2e8f0;
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    background: rgba(255, 255, 255, 0.8) !important;
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    box-shadow: 0 4px 16px rgba(31, 38, 135, 0.1);
   }
 
   .glass-dark {
-    background: rgba(15, 23, 42, 0.98) !important;
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    background: rgba(15, 23, 42, 0.9) !important;
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
     color: #f8fafc;
   }
 
   .glass-blue {
-    background: #eff6ff !important;
-    border: 1px solid #bfdbfe;
+    background: rgba(239, 246, 255, 0.85) !important;
+    backdrop-filter: blur(12px) saturate(180%);
+    -webkit-backdrop-filter: blur(12px) saturate(180%);
   }
 
-  /* Force white backgrounds on mobile */
+  /* Bright backgrounds on mobile */
   .bg-gray-50,
-  .bg-gray-100,
-  .bg-gray-200 {
-    background-color: #ffffff !important;
+  .bg-gray-100 {
+    background-color: rgba(255, 255, 255, 0.5) !important;
   }
 
-  .bg-gray-300,
-  .bg-gray-400 {
-    background-color: #f8fafc !important;
+  /* Deep text on mobile */
+  body {
+    color: #0f172a !important;
   }
 
-  /* Higher contrast text on mobile */
   .text-gray-500 {
-    color: #475569 !important;
-  }
-
-  .text-gray-600 {
     color: #334155 !important;
   }
 
-  .text-gray-700 {
+  .text-gray-600 {
     color: #1e293b !important;
+  }
+
+  .text-gray-700 {
+    color: #0f172a !important;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    color: #0a0a0a !important;
   }
 
   /* Increase touch targets to minimum 44x44px (iOS HIG) */
@@ -589,40 +612,47 @@ p {
   }
 }
 
-/* Small mobile devices (< 640px) - Maximum Clarity */
+/* Small mobile - Glass + Bright Background */
 @media (max-width: 640px) {
-  /* Clean white cards */
+  /* Lighter glass on small screens */
   .glass {
-    background: #ffffff !important;
+    background: rgba(255, 255, 255, 0.85) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
 
   .glass-dark {
-    background: rgba(15, 23, 42, 1) !important;
+    background: rgba(15, 23, 42, 0.95) !important;
   }
 
   .glass-blue {
-    background: #eff6ff !important;
+    background: rgba(239, 246, 255, 0.9) !important;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
 
-  /* Font size optimization */
+  /* Font size */
   html {
     font-size: 14px;
   }
 
-  /* High contrast text */
+  /* Deep text */
   .prose {
     font-size: 0.9rem;
-    color: #1e293b;
+    color: #0f172a;
   }
 
   .prose h1,
   .prose h2,
   .prose h3 {
+    color: #0a0a0a;
+  }
+
+  body {
     color: #0f172a;
   }
 
-  /* Ensure all text is readable */
-  body {
+  p {
     color: #1e293b;
   }
 
@@ -824,30 +854,54 @@ textarea {
   }
 }
 
-/* Dark mode - High Contrast Professional */
+/* Dark Mode - Inverted Glass Effects */
 @media (prefers-color-scheme: dark) {
   body {
-    background-color: #0f172a;
-    color: #e2e8f0;
+    /* Dark gradient background */
+    background: linear-gradient(
+      135deg,
+      #0a0e27 0%,
+      #1a1f3a 25%,
+      #2d1b4e 50%,
+      #1f1b3d 75%,
+      #0a0e27 100%
+    );
+    background-attachment: fixed;
+    color: #f8fafc;
   }
 
   .glass {
-    background: rgba(30, 41, 59, 0.95);
-    border-color: rgba(255, 255, 255, 0.1);
-    color: #e2e8f0;
+    background: rgba(30, 41, 59, 0.7);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid rgba(255, 255, 255, 0.15);
+    box-shadow:
+      0 8px 32px 0 rgba(0, 0, 0, 0.5),
+      inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+    color: #f8fafc;
   }
 
   .glass-blue {
-    background: rgba(30, 58, 138, 0.3);
-    border-color: rgba(96, 165, 250, 0.3);
-    color: #e2e8f0;
+    background: rgba(30, 58, 138, 0.5);
+    backdrop-filter: blur(16px) saturate(180%);
+    -webkit-backdrop-filter: blur(16px) saturate(180%);
+    border: 1px solid rgba(147, 197, 253, 0.3);
+    color: #f8fafc;
   }
 
   .gradient-bg-subtle {
-    background: linear-gradient(135deg, #0f172a 0%, #1e293b 50%, #334155 100%);
+    background: linear-gradient(
+      135deg,
+      #0a0e27 0%,
+      #1a1f3a 25%,
+      #2d1b4e 50%,
+      #1f1b3d 75%,
+      #0a0e27 100%
+    );
+    background-attachment: fixed;
   }
 
-  /* High contrast text in dark mode */
+  /* Light text in dark mode */
   .prose {
     color: #e2e8f0;
   }
@@ -859,9 +913,15 @@ textarea {
   }
 
   .prose code {
-    background: #1e293b;
+    background: rgba(255, 255, 255, 0.1);
     color: #f8fafc;
-    border-color: #334155;
+    border-color: rgba(255, 255, 255, 0.2);
+  }
+
+  .prose pre {
+    background: rgba(15, 23, 42, 0.9);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
   }
 
   .text-gray-500 {
