@@ -19,6 +19,7 @@ import { MOCK_PREOP_FINAL_MD, MOCK_MDT_FINAL_MD } from '../mockFinalDocs';
 import { SectionCard } from '../components/common/SectionCard';
 import { buildReasoningBlueprint, ReasoningBlueprint } from '../lib/reasoningTemplates';
 import { DEPARTMENT_DICTIONARY, DepartmentDictionaryItem } from '../data';
+import { useCaseMetadata } from '../lib/caseMetadata';
 
 
 // --- Type Definitions ---
@@ -34,11 +35,32 @@ interface PageProps {
 const PAGE_CONFIG: Record<TemplateType, { title: string; description: string }> = {
     preop: {
         title: '术前讨论',
-        description: '输入病历要点，生成规范《术前讨论记录》。'
+        description: '围绕拟行手术病例，整理病历+术前检查+术式，形成可归档的《术前讨论记录》。'
     },
     difficult_case: {
         title: 'MDT 记录',
-        description: '生成标准《MDT 记录》。'
+        description: '聚焦疑难病例多学科策略，结合病程小结生成《疑难病例讨论记录》。'
+    }
+};
+
+const MODE_CHEATSHEET: Record<TemplateType, { badge: string; summary: string; bullets: string[] }> = {
+    preop: {
+        badge: '术前讨论适用场景',
+        summary: '针对已确定拟行手术的患者，医生需提供完整术前资料，AI 输出合规《术前讨论记录》。',
+        bullets: [
+            '必填：首次病程记录 + 术前检查检验汇总 + 拟行术式',
+            '讨论链路：住院→主治→副主任→麻醉→主任，强调手术指征与围术期风险闭环',
+            '文书要点：文首信息 / 参加人员 / 术前诊断 / 手术指征 / 麻醉与风险对策 / 主持总结'
+        ]
+    },
+    difficult_case: {
+        badge: 'MDT 记录适用场景',
+        summary: '用于疑难或疗效评估结点，突出多学科共识与后续治疗路径，生成标准《MDT 讨论记录》。',
+        bullets: [
+            '必填：首次病程记录 + 病程小结或最新疗效评估',
+            '讨论角色：影像、病理、肿瘤内科、放疗、外科等依次陈述诊断与方案取舍',
+            '文书要点：主持/记录 → MDT 成员分专科列示 → 病历汇报 → 各专科意见 → 主持总结与随访计划'
+        ]
     }
 };
 
@@ -77,6 +99,12 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const [speed, setSpeed] = useState<0.5 | 0.75 | 1 | 1.5 | 2>(0.75);
     const [reasoningMode, setReasoningMode] = useState<ReasoningViewMode>('concise');
     const [customDepartments, setCustomDepartments] = useState<string[]>([]);
+    const {
+        caseNumber: globalCaseNumber,
+        setCaseNumber: setGlobalCaseNumber,
+        ensureCaseNumber,
+        resetCaseNumber: resetGlobalCaseNumber,
+    } = useCaseMetadata();
     const blueprint = useMemo<ReasoningBlueprint>(() => buildReasoningBlueprint(mode, inputs), [mode, inputs]);
     const registerCustomDepartment = React.useCallback((dept: string) => {
         const normalized = (dept || '').trim();
@@ -96,6 +124,18 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     };
     
     const config = PAGE_CONFIG[mode];
+
+    useEffect(() => {
+        ensureCaseNumber();
+    }, [ensureCaseNumber]);
+
+    const currentCaseNumber = inputs.caseNumber || '';
+
+    useEffect(() => {
+        if (globalCaseNumber && currentCaseNumber !== globalCaseNumber) {
+            setInputs(prev => ({ ...prev, caseNumber: globalCaseNumber }));
+        }
+    }, [globalCaseNumber, currentCaseNumber]);
 
     const normalizeFinalMarkdown = (md: string): string => {
         if (!md) return md;
@@ -134,10 +174,17 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
     const handleInputChange = (field: keyof (PreopInputs & DifficultCaseInputs), value: string) => {
         setInputs(prev => ({ ...prev, [field]: value }));
     };
+
+    const handleCaseNumberInput = (value: string) => {
+        handleInputChange('caseNumber', value);
+        setGlobalCaseNumber(value);
+    };
     
     const resetGenerationState = (clearInputs = false) => {
         if (clearInputs) {
             setInputs({});
+            resetGlobalCaseNumber();
+            ensureCaseNumber();
         }
         setGenerationStep('idle');
         setDiscussionMessages([]);
@@ -534,6 +581,11 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         resetGenerationState(false);
         const mockInputs = mode === 'preop' ? MOCK_PREOP_INPUTS : MOCK_DIFFICULT_CASE_INPUTS;
         setInputs(mockInputs);
+        if (mockInputs.caseNumber) {
+            setGlobalCaseNumber(mockInputs.caseNumber);
+        } else {
+            ensureCaseNumber();
+        }
         setGenerationStep('discussing');
 
         // Stream mock messages one-by-one with animation delays
@@ -684,7 +736,27 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                     </button>
                 </div>
                 
+                <ModeCheatsheet mode={mode} />
+
                 <div className="flex-1 overflow-y-auto pr-2 space-y-4 min-h-0">
+                    <SectionCard
+                        step={0}
+                        title="病例信息"
+                        source="基础信息（系统可自动生成）"
+                        description="系统会按照“HD-日期-序号”自动生成，可在此处人工修改。"
+                        defaultOpen
+                        collapsible
+                    >
+                        <label className="text-sm font-semibold text-gray-700">病例号</label>
+                        <input
+                            type="text"
+                            value={inputs.caseNumber || ''}
+                            onChange={e => handleCaseNumberInput(e.target.value)}
+                            placeholder="如：HD-20251110-1234（未录入则使用当天自动生成值）"
+                            className="mt-2 w-full rounded-xl border border-gray-300 p-3 text-base shadow-sm focus:outline-none focus:ring-2 focus:ring-brand-blue/60"
+                        />
+                        <p className="mt-2 text-xs text-gray-500">默认采用当前日期组合四位序号，可随时覆盖；清空输入后系统会重新生成最新编号。</p>
+                    </SectionCard>
                     {renderInputs()}
                     <SectionCard
                         title="联系人与科室"
@@ -796,6 +868,22 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                     />
                 )}
             </div>
+        </div>
+    );
+};
+
+
+const ModeCheatsheet: React.FC<{ mode: TemplateType }> = ({ mode }) => {
+    const info = MODE_CHEATSHEET[mode];
+    return (
+        <div className="mb-5 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm text-gray-700 shadow-soft">
+            <div className="text-xs font-semibold uppercase tracking-wide text-brand-blue/80">{info.badge}</div>
+            <p className="mt-1 text-base font-semibold text-gray-900">{info.summary}</p>
+            <ul className="mt-2 list-disc space-y-1 pl-5 text-gray-700">
+                {info.bullets.map((item, idx) => (
+                    <li key={`${mode}-hint-${idx}`}>{item}</li>
+                ))}
+            </ul>
         </div>
     );
 };

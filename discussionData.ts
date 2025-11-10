@@ -6,6 +6,7 @@ export interface DiscussionMessage {
 }
 
 export interface PreopInputs {
+  caseNumber?: string;
   progressNote: string;
   preopSummary: string;
   surgeryName: string;
@@ -15,6 +16,7 @@ export interface PreopInputs {
 }
 
 export interface DifficultCaseInputs {
+  caseNumber?: string;
   progressNote: string;
   progressSummary: string;
   physicianDepartment?: string;
@@ -27,6 +29,7 @@ export interface DifficultCaseInputs {
 // ============================================================================
 
 export const MOCK_PREOP_INPUTS: PreopInputs = {
+  caseNumber: 'HD-20230718-1203',
   progressNote: `患者王秀英，女，42岁，因“视力模糊、视野缺损半年，头痛一月”入院。患者半年前无诱因出现双眼视物模糊，尤以双颞侧为甚，自觉“眼角余光看不清”。曾就诊于眼科，查视野提示“双颞侧偏盲”。一月前出现额部胀痛。既往体健，月经规律。神经系统查体：神清语利，双眼视力粗测0.6，视野可见双颞侧偏盲。余查体无殊。`,
   preopSummary: `入院后完善检查，头颅MRI增强扫描提示“鞍区占位性病变，大小约2.5cm x 2.2cm x 2.0cm，考虑垂体大腺瘤，肿瘤向上压迫视交叉”。内分泌激素全套检查提示：泌乳素（PRL）轻度升高（符合“压迫性高泌乳素血症”），余激素水平大致正常。诊断明确：1. 垂体大腺瘤（无功能性）；2. 视交叉压迫综合征。患者有明确手术指征，为解除压迫、挽救视力，拟行手术治疗。`,
   surgeryName: '经鼻蝶入路垂体腺瘤切除术',
@@ -36,6 +39,7 @@ export const MOCK_PREOP_INPUTS: PreopInputs = {
 };
 
 export const MOCK_DIFFICULT_CASE_INPUTS: DifficultCaseInputs = {
+    caseNumber: 'HD-20230719-2308',
     progressNote: '患者赵卫国，男，68岁，因“便血、排便习惯改变3月”入院。肠镜检查提示距肛缘6cm处可见一环周性、溃疡性肿块，病理活检证实为“直肠腺癌”。分期检查：盆腔MRI提示肿瘤已侵犯直肠系膜筋膜（MRF阳性），伴多发肿大淋巴结（cT3N2bM0）。诊断为“局部晚期直腸癌”。',
     progressSummary: '患者经我院MDT讨论后，制定新辅助放化疗方案（卡培他滨+奥沙利铂联合长程放疗）。目前已顺利完成全部新辅助治疗，过程顺利，耐受性良好。现重新入院，准备接受根治性手术。治疗后复查盆腔MRI，提示肿瘤较前明显缩小，原MRF阳性区域信号恢复正常，肿大淋巴结大部分消失。治疗反应评估为“临床接近完全缓解（near-cCR）”。此种情况下，是按标准行根治手术，还是采取“观察等待”（Watch and Wait）策略，成为本次MDT的核心议题。',
     physicianDepartment: '胃肠外科',

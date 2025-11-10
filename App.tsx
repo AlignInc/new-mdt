@@ -8,6 +8,7 @@ import { GeneratorPage } from './pages/GeneratorPage';
 import { Icon, type IconName } from './components/common/Icon';
 import { emitExport, bus } from './lib/events';
 import { ErrorBoundary } from './components/ErrorBoundary';
+import { CaseMetadataProvider, useCaseMetadata } from './lib/caseMetadata';
 
 /**
  * Manually parses the initial path from the full window.location.href.
@@ -78,7 +79,13 @@ const AppRoutes: React.FC = () => {
   const location = useLocation();
   return (
     <Routes>
-      <Route element={<MainLayout />}>
+      <Route
+        element={
+          <CaseMetadataProvider>
+            <MainLayout />
+          </CaseMetadataProvider>
+        }
+      >
         <Route
           path="/preop"
           element={
@@ -442,6 +449,7 @@ const Header: React.FC<HeaderProps> = ({
   const location = useLocation();
   const exportMenuRef = React.useRef<HTMLDivElement | null>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = React.useState(false);
+  const { caseNumber } = useCaseMetadata();
 
   const getPageTitle = () => {
       if (location.pathname.startsWith('/preop')) return '术前讨论';
@@ -511,7 +519,7 @@ const Header: React.FC<HeaderProps> = ({
           <div className="min-w-0">
             <h1 className="text-lg font-bold text-gray-800 truncate sm:text-xl">{getPageTitle()}</h1>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-500 sm:text-sm">
-              <span>病例号: HD-2025-9804</span>
+              <span>病例号: {caseNumber?.trim() || '—'}</span>
               <span className="hidden sm:inline" aria-hidden="true">|</span>
               <span className="truncate">{currentDate}</span>
             </div>
