@@ -54,7 +54,7 @@ const configureProxy = () => {
 configureProxy();
 
 const apiKey = process.env.OPENROUTER_API_KEY;
-const model = process.env.OPENROUTER_MODEL || 'baseten/fp4/openai/gpt-oss-120b';
+const model = process.env.OPENROUTER_MODEL || 'openai/gpt-oss-120b';
 const baseUrl = (pickEnv('OPENROUTER_BASE_URL') || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
 const endpoint = `${baseUrl}/chat/completions`;
 
@@ -71,7 +71,15 @@ const headers = {
   'X-Referer': process.env.OPENROUTER_REFERER || 'https://mdt.local/ci'
 };
 
-const buildPayload = (targetModel) => ({
+const providerOrder = [process.env.OPENROUTER_PRIMARY_PROVIDER || 'baseten/fp4', process.env.OPENROUTER_SECONDARY_PROVIDER || 'groq']
+  .filter((value, index, arr) => value && arr.indexOf(value) === index);
+
+const secondaryFirstProviderOrder = [process.env.OPENROUTER_SECONDARY_PROVIDER || 'groq', process.env.OPENROUTER_PRIMARY_PROVIDER || 'baseten/fp4']
+  .filter((value, index, arr) => value && arr.indexOf(value) === index);
+
+const buildProviderExtra = (order) => (order.length ? { provider: { order, allow_fallbacks: true } } : {});
+
+const buildPayload = (targetModel, preferSecondary = false) => ({
   model: targetModel,
   messages: [
     { role: 'system', content: 'You are a system health check agent. Return the final reply in JSON field "markdown".' },
@@ -94,14 +102,15 @@ const buildPayload = (targetModel) => ({
     }
   },
   include_reasoning: false,
-  tool_choice: 'none'
+  tool_choice: 'none',
+  ...buildProviderExtra(preferSecondary ? secondaryFirstProviderOrder : providerOrder)
 });
 
-const runCheck = async (targetModel) => {
+const runCheck = async (targetModel, preferSecondary = false) => {
   const response = await fetch(endpoint, {
     method: 'POST',
     headers,
-    body: JSON.stringify(buildPayload(targetModel)),
+    body: JSON.stringify(buildPayload(targetModel, preferSecondary)),
   });
 
   if (!response.ok) {
@@ -112,7 +121,7 @@ const runCheck = async (targetModel) => {
   return response.json();
 };
 
-const fallbackModel = process.env.OPENROUTER_FALLBACK_MODEL || 'groq/openai/gpt-oss-120b';
+const fallbackModel = process.env.OPENROUTER_FALLBACK_MODEL || 'openai/gpt-oss-120b';
 
 try {
   let usedModel = model;
@@ -144,7 +153,7 @@ try {
 
   if (!content && fallbackModel && fallbackModel !== model) {
     console.warn('Primary model returned no content, trying fallback model:', fallbackModel);
-    data = await runCheck(fallbackModel);
+    data = await runCheck(fallbackModel, true);
     const rawFallback = data.choices?.[0]?.message?.content?.trim();
     let fallbackContent = rawFallback;
     if (rawFallback) {

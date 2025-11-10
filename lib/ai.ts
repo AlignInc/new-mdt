@@ -27,8 +27,19 @@ const sanitizeBaseUrl = (value?: string): string => {
   return value.replace(/\/+$/, '');
 };
 
-const OPENROUTER_MODEL = readEnv('OPENROUTER_MODEL') || 'baseten/fp4/openai/gpt-oss-120b';
-const OPENROUTER_FALLBACK_MODEL = readEnv('OPENROUTER_FALLBACK_MODEL') || 'groq/openai/gpt-oss-120b';
+const OPENROUTER_MODEL = readEnv('OPENROUTER_MODEL') || 'openai/gpt-oss-120b';
+const OPENROUTER_FALLBACK_MODEL = readEnv('OPENROUTER_FALLBACK_MODEL') || 'openai/gpt-oss-120b';
+const PRIMARY_PROVIDER = readEnv('OPENROUTER_PRIMARY_PROVIDER') || 'baseten/fp4';
+const SECONDARY_PROVIDER = readEnv('OPENROUTER_SECONDARY_PROVIDER') || 'groq';
+
+const uniqueProviders = (order: Array<string | undefined>) =>
+  order.filter((provider, index, arr) => provider && arr.indexOf(provider) === index) as string[];
+
+const buildProviderExtra = (order: string[]) =>
+  order.length ? { provider: { order, allow_fallbacks: true } } : undefined;
+
+const DEFAULT_PROVIDER_EXTRA = buildProviderExtra(uniqueProviders([PRIMARY_PROVIDER, SECONDARY_PROVIDER]));
+const SECONDARY_PROVIDER_EXTRA = buildProviderExtra(uniqueProviders([SECONDARY_PROVIDER, PRIMARY_PROVIDER]));
 const OPENROUTER_BASE = sanitizeBaseUrl(readEnv('OPENROUTER_BASE_URL') || readEnv('VITE_OPENROUTER_BASE_URL'));
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
@@ -196,6 +207,7 @@ async function openrouterChat(
     headers['Authorization'] = `Bearer ${API_KEY}`;
   }
 
+  const mergedExtra = { ...(DEFAULT_PROVIDER_EXTRA || {}), ...extra };
   const body = JSON.stringify({
     model: model || OPENROUTER_MODEL,
     messages,
@@ -203,7 +215,7 @@ async function openrouterChat(
     temperature: 0.2,
     include_reasoning: false,
     tool_choice: 'none',
-    ...extra,
+    ...mergedExtra,
   });
 
   if (!API_KEY) {
@@ -609,7 +621,10 @@ async function generateAgentTurn(
   if (!text && OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
     try {
       const fallbackResp = await openrouterChat(requestPayload, {
-        extra: { response_format: OPENROUTER_RESPONSE_FORMAT },
+        extra: {
+          ...(SECONDARY_PROVIDER_EXTRA || {}),
+          response_format: OPENROUTER_RESPONSE_FORMAT,
+        },
         model: OPENROUTER_FALLBACK_MODEL,
       });
       const fallbackJson = await fallbackResp.json();
@@ -733,7 +748,10 @@ export async function summarizeDiscussion(
   if (!summaryText && OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
     try {
       const fallbackResp = await openrouterChat(payload, {
-        extra: { response_format: OPENROUTER_RESPONSE_FORMAT },
+        extra: {
+          ...(SECONDARY_PROVIDER_EXTRA || {}),
+          response_format: OPENROUTER_RESPONSE_FORMAT,
+        },
         model: OPENROUTER_FALLBACK_MODEL,
       });
       const fallbackJson = await fallbackResp.json();
@@ -880,7 +898,10 @@ export async function generateFinalReport(mode: 'preop' | 'difficult_case', inpu
     if (!text && OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
       try {
         const fallbackResp = await openrouterChat(payload, {
-          extra: { response_format: OPENROUTER_RESPONSE_FORMAT },
+          extra: {
+            ...(SECONDARY_PROVIDER_EXTRA || {}),
+            response_format: OPENROUTER_RESPONSE_FORMAT,
+          },
           model: OPENROUTER_FALLBACK_MODEL,
         });
         const fallbackJson = await fallbackResp.json();
@@ -948,8 +969,15 @@ const QC_PROMPT = (recordText: string) => `
 export async function runQCAnalysis(recordText: string): Promise<ComplexQCResult> {
   const payload = [{ role: 'user', content: QC_PROMPT(recordText) }];
 
-  const attempt = async (model?: string): Promise<ComplexQCResult> => {
-    const resp = await openrouterChat(payload, { extra: { response_format: OPENROUTER_QC_RESPONSE_FORMAT }, model });
+  const attempt = async (model?: string, preferSecondary = false): Promise<ComplexQCResult> => {
+    const providerExtra = preferSecondary ? (SECONDARY_PROVIDER_EXTRA || DEFAULT_PROVIDER_EXTRA || {}) : {};
+    const resp = await openrouterChat(payload, {
+      extra: {
+        ...providerExtra,
+        response_format: OPENROUTER_QC_RESPONSE_FORMAT,
+      },
+      model,
+    });
     const completion = await resp.json();
     const parsed = extractJsonFromCompletion(completion);
     if (!parsed) {
@@ -963,7 +991,7 @@ export async function runQCAnalysis(recordText: string): Promise<ComplexQCResult
   } catch (primaryError) {
     if (OPENROUTER_FALLBACK_MODEL && OPENROUTER_FALLBACK_MODEL !== OPENROUTER_MODEL) {
       try {
-        return await attempt(OPENROUTER_FALLBACK_MODEL);
+        return await attempt(OPENROUTER_FALLBACK_MODEL, true);
       } catch (fallbackError) {
         console.warn('[qc-fallback-error]', fallbackError);
         throw primaryError;
