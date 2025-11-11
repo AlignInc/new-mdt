@@ -1,6 +1,5 @@
 import React, { Component, ErrorInfo, ReactNode } from 'react';
 import { Icon } from './common/Icon';
-import { HButton } from './ui/HButton';
 
 interface Props {
   children: ReactNode;
@@ -146,19 +145,19 @@ const GlobalErrorFallback: React.FC<{
       )}
 
       <div className="space-y-3">
-        <HButton
+        <button
           onClick={onReload}
           className="w-full bg-brand-blue text-white font-semibold py-3 px-6 rounded-xl hover:bg-blue-600 transition-smooth shadow-glow-blue"
         >
           <Icon name="loader" className="inline-block h-5 w-5 mr-2 -rotate-90" />
           刷新页面
-        </HButton>
-        <HButton
+        </button>
+        <button
           onClick={() => window.history.back()}
           className="w-full bg-gray-50 text-gray-700 font-semibold py-3 px-6 rounded-xl hover:bg-gray-300 transition-smooth"
         >
           返回上一页
-        </HButton>
+        </button>
       </div>
 
       <p className="mt-6 text-xs text-gray-500">
@@ -196,13 +195,13 @@ const PageErrorFallback: React.FC<{
         </details>
       )}
 
-      <HButton
+      <button
         onClick={onReset}
         className="w-full bg-brand-blue text-white font-semibold py-2.5 px-4 rounded-lg hover:bg-blue-600 transition-smooth"
       >
         <Icon name="loader" className="inline-block h-4 w-4 mr-2 -rotate-90" />
         重新加载
-      </HButton>
+      </button>
     </div>
   </div>
 );
@@ -221,12 +220,12 @@ const ComponentErrorFallback: React.FC<{
         <p className="text-xs text-red-600 mt-1">
           {error?.message || '未知错误'}
         </p>
-        <HButton
+        <button
           onClick={onReset}
           className="mt-2 text-xs text-red-700 hover:text-red-900 underline"
         >
           点击重试
-        </HButton>
+        </button>
       </div>
     </div>
   </div>
