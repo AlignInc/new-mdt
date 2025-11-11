@@ -5,6 +5,7 @@
 import React from 'react';
 import { Icon } from '../../components/common/Icon';
 import { StatusTone } from './types';
+import { HButton } from '../../components/ui/HButton';
 
 export const IdlePlaceholder = () => (
   <div className="flex flex-col items-center justify-center h-full text-center text-gray-500 p-6">
@@ -43,22 +44,22 @@ export const ScrollControls: React.FC<{ containerRef: React.RefObject<HTMLDivEle
 
   return (
     <div className="absolute bottom-4 right-4 flex flex-col gap-2 z-10">
-      <button
+      <HButton
         onClick={scrollToTop}
         className="flex items-center gap-2 rounded-full border glass px-3 py-1.5 text-xs font-semibold text-gray-600 shadow-medium hover:shadow-strong transition-smooth"
         type="button"
       >
         <Icon name="chevronDown" className="h-3.5 w-3.5 -rotate-180" />
         顶部
-      </button>
-      <button
+      </HButton>
+      <HButton
         onClick={scrollToBottom}
         className="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-semibold text-white shadow-medium transition-smooth bg-brand-blue/90 hover:bg-brand-blue shadow-glow-blue"
         type="button"
       >
         <Icon name="chevronDown" className="h-3.5 w-3.5" />
         底部
-      </button>
+      </HButton>
     </div>
   );
 };

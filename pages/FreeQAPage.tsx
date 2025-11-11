@@ -1,5 +1,6 @@
 import React, { useMemo, useRef, useState, useEffect } from 'react';
 import { Icon } from '../components/common/Icon';
+import { HButton } from '../components/ui/HButton';
 
 interface QAEntry {
     id: string;
@@ -141,13 +142,13 @@ export const FreeQAPage: React.FC = () => {
                         />
                         <div className="flex items-center justify-between text-xs text-gray-500">
                             <span>对话记忆：{persistContext ? '开启' : '关闭'}</span>
-                            <button
+                            <HButton
                                 onClick={handleSend}
                                 disabled={!input.trim() || isReplying}
                                 className="bg-brand-blue text-white px-4 py-2 rounded-lg text-sm font-semibold disabled:bg-gray-300 disabled:cursor-not-allowed transition-smooth shadow-glow-blue hover:shadow-strong"
                             >
                                 发送
-                            </button>
+                            </HButton>
                         </div>
                     </div>
                 </div>
@@ -170,13 +171,13 @@ export const FreeQAPage: React.FC = () => {
                     <h3 className="text-base font-semibold text-gray-800">快捷模板</h3>
                     <div className="flex flex-wrap gap-2">
                         {QA_TEMPLATES.map(item => (
-                            <button
+                            <HButton
                                 key={item.label}
                                 onClick={() => handleTemplate(item.prompt)}
                                 className="text-xs px-3 py-1.5 rounded-full border border-gray-300 hover:bg-white"
                             >
                                 {item.label}
-                            </button>
+                            </HButton>
                         ))}
                     </div>
                     <div className="space-y-2 text-sm">
@@ -194,8 +195,8 @@ export const FreeQAPage: React.FC = () => {
 
 const ModeToggle: React.FC<{ mode: QAMode; onChange: (mode: QAMode) => void }> = ({ mode, onChange }) => (
     <div className="inline-flex text-[11px] rounded-full border overflow-hidden">
-        <button onClick={() => onChange('structured')} className={`px-2.5 py-1 ${mode === 'structured' ? 'bg-brand-blue text-white' : 'bg-white text-gray-500'}`}>条理化</button>
-        <button onClick={() => onChange('detailed')} className={`px-2.5 py-1 ${mode === 'detailed' ? 'bg-brand-blue text-white' : 'bg-white text-gray-500'}`}>详细</button>
+        <HButton onClick={() => onChange('structured')} className={`px-2.5 py-1 ${mode === 'structured' ? 'bg-brand-blue text-white' : 'bg-white text-gray-500'}`}>条理化</HButton>
+        <HButton onClick={() => onChange('detailed')} className={`px-2.5 py-1 ${mode === 'detailed' ? 'bg-brand-blue text-white' : 'bg-white text-gray-500'}`}>详细</HButton>
     </div>
 );
 

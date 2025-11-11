@@ -1,3 +1,20 @@
+@import "tailwindcss";
+@import "@heroui/styles";
+
+@theme inline {
+  --color-brand-blue: #007aff;
+  --color-brand-green: #34c759;
+  --color-brand-purple: #af52de;
+  --color-brand-cyan: #32ade6;
+  --color-brand-orange: #ff9500;
+  --color-brand-gray: #8e8e93;
+  --color-status-pending: #ff9500;
+  --color-status-signed: #34c759;
+  --color-status-progress: #007aff;
+  --color-status-archived: #8e8e93;
+  --color-danger: #ff3b30;
+}
+
 /* ========================================
    Modern Bright Background + Dark Text + Glass Effects
    ======================================== */

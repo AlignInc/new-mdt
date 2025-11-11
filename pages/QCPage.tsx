@@ -3,6 +3,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { MOCK_PREOP_RECORD, formatRecordToString } from '../data';
 import { ComplexQCResult, QCFinding, FindingSeverity } from '../types';
 import { Icon } from '../components/common/Icon';
+import { HButton } from '../components/ui/HButton';
 import { runQCAnalysisWithFallback } from '../lib/ai';
 import { marked } from 'marked';
 
@@ -106,8 +107,8 @@ const IdleView: React.FC<{ onStartScan: () => void, recordText: string, setRecor
             <div className="flex items-center justify-between mb-2">
                 <label htmlFor="record-input" className="text-lg font-semibold text-gray-800">待质控文书</label>
                 <div className="space-x-2">
-                    <button onClick={() => setTab('edit')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='edit'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>编辑</button>
-                    <button onClick={() => setTab('preview')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='preview'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>预览</button>
+                    <HButton onClick={() => setTab('edit')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='edit'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>编辑</HButton>
+                    <HButton onClick={() => setTab('preview')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='preview'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>预览</HButton>
                 </div>
             </div>
             <div className="flex-1 border rounded-lg bg-white overflow-hidden">
@@ -125,10 +126,10 @@ const IdleView: React.FC<{ onStartScan: () => void, recordText: string, setRecor
             </div>
             {error && <p className="text-danger text-sm mt-2 text-center">{error}</p>}
             <div className="mt-4 text-center">
-                <button onClick={onStartScan} className="bg-brand-blue text-white font-semibold py-3 px-8 rounded-xl hover:bg-blue-600 transition-smooth shadow-glow-blue text-lg disabled:bg-gray-400 disabled:cursor-not-allowed" disabled={!recordText.trim()}>
+                <HButton onClick={onStartScan} className="bg-brand-blue text-white font-semibold py-3 px-8 rounded-xl hover:bg-blue-600 transition-smooth shadow-glow-blue text-lg disabled:bg-gray-400 disabled:cursor-not-allowed" disabled={!recordText.trim()}>
                     <Icon name="search" className="inline-block h-5 w-5 mr-2" />
                     开始质控
-                </button>
+                </HButton>
             </div>
         </div>
     );
@@ -190,9 +191,9 @@ const CompletedView: React.FC<{ result: ComplexQCResult; recordText: string; onR
         <div className="w-full flex flex-col h-full">
             <div className="flex justify-between items-center mb-4 flex-shrink-0">
                 <h2 className="text-2xl font-bold text-gray-800">质控报告</h2>
-                <button onClick={onReset} className="bg-gray-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-gray-700 transition-smooth shadow-medium hover:shadow-strong">
+                <HButton onClick={onReset} className="bg-gray-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-gray-700 transition-smooth shadow-medium hover:shadow-strong">
                     扫描新病历
-                </button>
+                </HButton>
             </div>
 
             <div className="glass-blue rounded-lg p-4 mb-6 border border-blue-200 grid grid-cols-12 gap-6 items-center flex-shrink-0 shadow-soft">
@@ -217,8 +218,8 @@ const CompletedView: React.FC<{ result: ComplexQCResult; recordText: string; onR
                     <div className="p-4 border-b bg-white flex items-center justify-between flex-shrink-0">
                       <h3 className="text-lg font-semibold">病历原文</h3>
                       <div className="space-x-2">
-                        <button onClick={() => setView('preview')} className={`text-xs px-2 py-1 rounded border ${view==='preview'?'text-brand-blue border-brand-blue':'text-gray-600 bg-white'}`}>预览</button>
-                        <button onClick={() => setView('highlight')} className={`text-xs px-2 py-1 rounded border ${view==='highlight'?'text-brand-blue border-brand-blue':'text-gray-600 bg-white'}`}>定位</button>
+                        <HButton onClick={() => setView('preview')} className={`text-xs px-2 py-1 rounded border ${view==='preview'?'text-brand-blue border-brand-blue':'text-gray-600 bg-white'}`}>预览</HButton>
+                        <HButton onClick={() => setView('highlight')} className={`text-xs px-2 py-1 rounded border ${view==='highlight'?'text-brand-blue border-brand-blue':'text-gray-600 bg-white'}`}>定位</HButton>
                       </div>
                     </div>
                     <div className="p-4 overflow-y-auto">

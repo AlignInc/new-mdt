@@ -17,6 +17,7 @@ import { bus, emitScrollToLatest } from '../lib/events';
 import { exportMarkdown, exportJSON, exportWordFromHtml, printHtml } from '../lib/export';
 import { MOCK_PREOP_FINAL_MD, MOCK_MDT_FINAL_MD } from '../mockFinalDocs';
 import { SectionCard } from '../components/common/SectionCard';
+import { HButton } from '../components/ui/HButton';
 import { buildReasoningBlueprint, ReasoningBlueprint } from '../lib/reasoningTemplates';
 import { DEPARTMENT_DICTIONARY, DepartmentDictionaryItem } from '../data';
 import { useCaseMetadata } from '../lib/caseMetadata';
@@ -726,14 +727,14 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                         <h2 className="text-xl font-bold text-gray-800">{config.title}</h2>
                         <p className="text-sm text-gray-500">{config.description}</p>
                     </div>
-                     <button
+                    <HButton
                         onClick={handleFillAndDemo}
                         className="flex-shrink-0 flex items-center text-sm bg-blue-50 text-brand-blue hover:bg-blue-100 font-semibold py-1.5 px-3 rounded-md transition-colors"
                         title="填充示例并演示"
                     >
                         <Icon name="fileSignature" className="h-4 w-4 mr-1.5" />
                         填充示例
-                    </button>
+                    </HButton>
                 </div>
                 
                 <ModeCheatsheet mode={mode} />
@@ -817,14 +818,14 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                 <div className="pt-4 mt-auto">
                     {error && <p className="text-danger text-sm text-center mb-2">{error}</p>}
                     {notice && !error && <p className="text-sm text-center mb-2 text-brand-blue">{notice}</p>}
-                    <button
+                    <HButton
                         onClick={handleGenerateDiscussion}
                         disabled={isGenerateDisabled || isLoading}
                         className="w-full flex items-center justify-center bg-brand-green text-white font-semibold py-3.5 px-6 rounded-xl hover:bg-green-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-smooth text-lg shadow-glow-green"
                     >
                          {isLoading && generationStep === 'discussing' ? <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" /> : <Icon name="sparkles" className="h-6 w-6 mr-3" />}
                         开始讨论
-                    </button>
+                    </HButton>
                 </div>
             </div>
             )}
@@ -914,20 +915,20 @@ const MarkdownEditor: React.FC<{ value: string; onChange: (value: string) => voi
     return (
         <div className="border border-gray-300 rounded-md h-full flex flex-col bg-white">
             <div className="flex border-b bg-white rounded-t-md">
-                <button 
+                <HButton 
                     onClick={() => setViewMode('edit')}
                     disabled={disabled}
                     className={`px-4 py-2 text-sm font-semibold ${viewMode === 'edit' ? 'text-brand-blue border-b-2 border-brand-blue bg-white' : 'text-gray-500'}`}
                 >
                     编辑
-                </button>
-                <button 
+                </HButton>
+                <HButton 
                     onClick={() => setViewMode('preview')}
                     disabled={disabled}
                     className={`px-4 py-2 text-sm font-semibold ${viewMode === 'preview' ? 'text-brand-blue border-b-2 border-brand-blue bg-white' : 'text-gray-500'}`}
                 >
                     预览
-                </button>
+                </HButton>
             </div>
             <div className="flex-1 overflow-y-auto">
                 {viewMode === 'edit' ? (
@@ -1043,13 +1044,13 @@ const DiscussionView: React.FC<{
                 >
                     <div className="flex flex-wrap items-center gap-2 mb-3">
                         <ModeToggle mode={reasoningMode} onChange={onReasoningModeChange} />
-                        <button
+                        <HButton
                             type="button"
                             onClick={toggleEvidence}
                             className="text-xs px-3 py-1.5 rounded-full border border-gray-300 text-gray-600 hover:bg-white"
                         >
                             {showEvidence ? '隐藏证据' : '显示证据'}
-                        </button>
+                        </HButton>
                         <StatusBadge tone={step === 'editing' || step === 'finished' ? 'success' : step === 'discussing' ? 'info' : 'neutral'}>
                             {step === 'editing' || step === 'finished' ? '可编辑' : step === 'discussing' ? '生成中' : '待生成'}
                         </StatusBadge>
@@ -1091,13 +1092,13 @@ const DiscussionView: React.FC<{
                 >
                     {step === 'discussing' && (
                         <div className="flex flex-wrap items-center gap-3 mb-3 text-sm">
-                            <button
+                            <HButton
                                 onClick={onTogglePause}
                                 className="px-3 py-1.5 rounded-md border text-gray-600 hover:bg-white flex items-center"
                             >
                                 <Icon name={paused ? 'play' : 'loader'} className={`h-4 w-4 mr-2 ${paused ? '' : 'animate-spin'}`} />
                                 {paused ? '继续' : '暂停'}
-                            </button>
+                            </HButton>
                             <label className="text-gray-500">倍速</label>
                             <select value={speed} onChange={e => onSpeedChange(Number(e.target.value) as any)} className="text-sm border rounded px-2 py-1">
                                 <option value={0.5}>0.5x</option>
@@ -1146,7 +1147,7 @@ const DiscussionView: React.FC<{
                     defaultOpen
                 >
                     <div className="space-y-3">
-                        <button
+                        <HButton
                             onClick={onGenerateRecord}
                             disabled={disableGenerate}
                             className="w-full flex items-center justify-center bg-brand-blue text-white font-bold py-3 px-6 rounded-lg hover:bg-blue-600 disabled:bg-gray-300 transition-smooth text-lg shadow-glow-blue"
@@ -1157,7 +1158,7 @@ const DiscussionView: React.FC<{
                                 <Icon name="sparkles" className="h-6 w-6 mr-3" />
                             )}
                             {buttonLabel}
-                        </button>
+                        </HButton>
                         <RecordTemplatePreview record={recordContent} manualRecord={manualRecord || editedContent} mode={mode} />
                     </div>
                 </SectionCard>
@@ -1224,12 +1225,12 @@ const QCReviewView: React.FC<{ result: ComplexQCResult; onConfirm: () => void; o
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-4 flex-shrink-0">
-                <button onClick={onGoBack} className="bg-white border-2 border-gray-300 text-gray-700 font-bold py-3 px-4 rounded-lg hover:bg-gray-50 transition-colors">
+                <HButton onClick={onGoBack} className="bg-white border-2 border-gray-300 text-gray-700 font-bold py-3 px-4 rounded-lg hover:bg-gray-50 transition-colors">
                     返回修改
-                </button>
-                <button onClick={onConfirm} className="bg-brand-green text-white font-bold py-3 px-4 rounded-lg hover:bg-green-600 transition-colors">
+                </HButton>
+                <HButton onClick={onConfirm} className="bg-brand-green text-white font-bold py-3 px-4 rounded-lg hover:bg-green-600 transition-colors">
                     确认并完成
-                </button>
+                </HButton>
             </div>
         </div>
     );
@@ -1291,7 +1292,7 @@ const ParticipantsEditor: React.FC<{
                 {participants.map(p => (
                     <div key={p.userId} className="flex items-center justify-between text-sm bg-white rounded border px-2 py-1">
                         <div className="truncate"><span className="font-semibold mr-1">{p.name}</span>{p.department}·{p.title}·{p.role}</div>
-                        <button onClick={() => remove(p.userId)} className="text-xs text-red-600 hover:underline">移除</button>
+                        <HButton onClick={() => remove(p.userId)} className="text-xs text-red-600 hover:underline">移除</HButton>
                     </div>
                 ))}
                 {participants.length === 0 && <p className="text-xs text-gray-500">尚未添加参与人员</p>}
@@ -1303,14 +1304,14 @@ const ParticipantsEditor: React.FC<{
                     {suggestions.length > 0 && (
                         <div className="flex flex-wrap gap-1 mt-1">
                             {suggestions.map(item => (
-                                <button
+                                <HButton
                                     type="button"
                                     key={item.name}
                                     onClick={() => setDraft(d => ({ ...d, department: item.name }))}
                                     className="px-2 py-0.5 text-[11px] border rounded-full text-gray-600 hover:bg-white"
                                 >
                                     {item.name}
-                                </button>
+                                </HButton>
                             ))}
                         </div>
                     )}
@@ -1319,7 +1320,7 @@ const ParticipantsEditor: React.FC<{
                 <select className="border rounded px-2 py-1 text-sm col-span-1" value={draft.role as any} onChange={e=>setDraft({...draft, role: e.target.value as Role})}>
                     {Object.values(Role).map(r => <option key={r} value={r}>{r}</option>)}
                 </select>
-                <button onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-white">添加</button>
+                <HButton onClick={add} className="text-sm bg-white border rounded px-2 py-1 hover:bg-white">添加</HButton>
             </div>
             <p className="text-[11px] text-gray-500">支持输入拼音首字母（如“pwg”）快速匹配科室。</p>
         </div>
@@ -1392,7 +1393,7 @@ const DepartmentField: React.FC<DepartmentFieldProps> = ({
             {open && suggestions.length > 0 && (
                 <div className="absolute z-20 mt-1 w-full rounded-xl border border-gray-100 bg-white shadow-lg">
                     {suggestions.map(item => (
-                        <button
+                        <HButton
                             key={item.name}
                             type="button"
                             onMouseDown={event => event.preventDefault()}
@@ -1403,18 +1404,18 @@ const DepartmentField: React.FC<DepartmentFieldProps> = ({
                             {item.shortcuts.length > 0 && (
                                 <span className="text-xs text-gray-400">{item.shortcuts.join(' / ')}</span>
                             )}
-                        </button>
+                        </HButton>
                     ))}
                 </div>
             )}
             {!isKnown && keyword && (
-                <button
+                <HButton
                     type="button"
                     onClick={handleAddCustom}
                     className="mt-2 text-xs font-semibold text-brand-blue hover:underline"
                 >
                     新增“{keyword}”到科室字典
-                </button>
+                </HButton>
             )}
         </div>
     );
@@ -1430,11 +1431,11 @@ const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInput
     return (
         <div className="bg-white border rounded-lg p-3">
             <div className="flex items-center justify-between mb-2">
-                <div className="space-x-2">
-                    <button onClick={() => setTab('progress')} className={`text-xs px-2 py-1 rounded ${tab==='progress'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>首次病程</button>
-                    <button onClick={() => setTab('summary')} className={`text-xs px-2 py-1 rounded ${tab==='summary'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>{(inputs as any).preopSummary ? '检查/检验' : '病程小结'}</button>
-                </div>
-                <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-white">复制全文</button>
+                    <div className="space-x-2">
+                        <HButton onClick={() => setTab('progress')} className={`text-xs px-2 py-1 rounded ${tab==='progress'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>首次病程</HButton>
+                        <HButton onClick={() => setTab('summary')} className={`text-xs px-2 py-1 rounded ${tab==='summary'?'bg-blue-50 text-brand-blue border border-blue-200':'border'} `}>{(inputs as any).preopSummary ? '检查/检验' : '病程小结'}</HButton>
+                    </div>
+                    <HButton onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-white">复制全文</HButton>
             </div>
             <div className="max-h-48 overflow-y-auto whitespace-pre-wrap text-sm text-gray-700 bg-white border rounded p-2">{text || '（无内容）'}</div>
         </div>
@@ -1475,26 +1476,26 @@ const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; m
                 <h4 className="font-semibold text-sm text-gray-700">{title}</h4>
                 <div className="flex flex-wrap items-center gap-2">
                     <div className="inline-flex text-xs rounded-full border overflow-hidden">
-                        <button
+                        <HButton
                             type="button"
                             onClick={() => setTab('ai')}
                             className={`px-3 py-1.5 ${tab === 'ai' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}
                         >
                             AI 生成
-                        </button>
-                        <button
+                        </HButton>
+                        <HButton
                             type="button"
                             onClick={() => setTab('manual')}
                             className={`px-3 py-1.5 ${tab === 'manual' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}
                         >
                             人工修订
-                        </button>
+                        </HButton>
                     </div>
                     {current && (
                         <div className="flex items-center gap-1">
-                            <button onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-white">复制</button>
-                            <button onClick={() => handleExport('word')} className="text-xs px-2 py-1 border rounded hover:bg-white">导出 Word</button>
-                            <button onClick={() => handleExport('pdf')} className="text-xs px-2 py-1 border rounded hover:bg-white">导出 PDF</button>
+                            <HButton onClick={copy} className="text-xs px-2 py-1 border rounded hover:bg-white">复制</HButton>
+                            <HButton onClick={() => handleExport('word')} className="text-xs px-2 py-1 border rounded hover:bg-white">导出 Word</HButton>
+                            <HButton onClick={() => handleExport('pdf')} className="text-xs px-2 py-1 border rounded hover:bg-white">导出 PDF</HButton>
                         </div>
                     )}
                 </div>
@@ -1510,8 +1511,8 @@ const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; m
 
 const ModeToggle: React.FC<{ mode: ReasoningViewMode; onChange: (mode: ReasoningViewMode) => void }> = ({ mode, onChange }) => (
     <div className="inline-flex text-xs rounded-full border overflow-hidden">
-        <button onClick={() => onChange('concise')} className={`px-3 py-1.5 ${mode === 'concise' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>条理化</button>
-        <button onClick={() => onChange('detailed')} className={`px-3 py-1.5 ${mode === 'detailed' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>详细</button>
+        <HButton onClick={() => onChange('concise')} className={`px-3 py-1.5 ${mode === 'concise' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>条理化</HButton>
+        <HButton onClick={() => onChange('detailed')} className={`px-3 py-1.5 ${mode === 'detailed' ? 'bg-brand-blue text-white' : 'bg-white text-gray-600'}`}>详细</HButton>
     </div>
 );
 
@@ -1610,9 +1611,9 @@ const ScrollControls: React.FC<{ containerRef: React.RefObject<HTMLDivElement>; 
         containerRef.current.scrollTo({ top, behavior: 'smooth' });
     };
     return (
-        <div className="absolute bottom-4 right-4 flex flex-col gap-2">
-            <button onClick={() => scroll('top')} className="px-3 py-1.5 rounded-full bg-white shadow border text-xs text-gray-600 hover:bg-white">返回顶部</button>
-            <button onClick={() => scroll('bottom')} className="px-3 py-1.5 rounded-full bg-brand-blue text-white text-xs shadow hover:bg-blue-600">查看最新</button>
+            <div className="absolute bottom-4 right-4 flex flex-col gap-2">
+            <HButton onClick={() => scroll('top')} className="px-3 py-1.5 rounded-full bg-white shadow border text-xs text-gray-600 hover:bg-white">返回顶部</HButton>
+            <HButton onClick={() => scroll('bottom')} className="px-3 py-1.5 rounded-full bg-brand-blue text-white text-xs shadow hover:bg-blue-600">查看最新</HButton>
         </div>
     );
 };

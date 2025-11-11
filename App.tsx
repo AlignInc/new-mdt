@@ -6,6 +6,7 @@ import { QCPage } from './pages/QCPage';
 import { FreeQAPage } from './pages/FreeQAPage';
 import { GeneratorPage } from './pages/GeneratorPage';
 import { Icon, type IconName } from './components/common/Icon';
+import { HButton } from './components/ui/HButton';
 import { emitExport, bus } from './lib/events';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseMetadataProvider, useCaseMetadata } from './lib/caseMetadata';
@@ -378,14 +379,14 @@ const Sidebar: React.FC<SidebarProps> = ({
             <p className="text-xs text-gray-300">文书系统</p>
           </div>
         </div>
-        <button
+        <HButton
           type="button"
           onClick={onCloseMobile}
           className="ml-2 inline-flex items-center justify-center rounded-md p-2 text-gray-400 hover:text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-white lg:hidden"
           aria-label="关闭导航"
         >
           <Icon name="x" className="h-5 w-5" />
-        </button>
+        </HButton>
       </div>
       <nav className="flex-1 px-2 py-4 space-y-2 overflow-y-auto" aria-label="主导航">
         {navItems.map((item) => (
@@ -425,7 +426,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           </div>
         </div>
         {isDesktop && (
-          <button
+          <HButton
             type="button"
             onClick={onToggleCollapse}
             className="hidden lg:flex items-center justify-center w-full rounded-md border border-gray-700 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-gray-700 hover:text-white"
@@ -433,7 +434,7 @@ const Sidebar: React.FC<SidebarProps> = ({
           >
             <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="h-4 w-4" />
             <span className={`ml-2 ${collapsed ? 'lg:hidden' : ''}`}>{collapsed ? '展开导航' : '收起导航'}</span>
-          </button>
+          </HButton>
         )}
       </div>
     </aside>
@@ -507,7 +508,7 @@ const Header: React.FC<HeaderProps> = ({
     <header className="h-16 glass border-b border-gray-200 flex-shrink-0 z-10 shadow-soft">
       <div className="flex items-center justify-between h-full px-4 sm:px-6">
         <div className="flex items-center gap-3 min-w-0">
-          <button
+          <HButton
             type="button"
             onClick={onToggleSidebar}
             className="inline-flex items-center justify-center rounded-md p-2 text-gray-600 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
@@ -515,7 +516,7 @@ const Header: React.FC<HeaderProps> = ({
             aria-expanded={isDesktop ? !isSidebarCollapsed : isMobileSidebarOpen}
           >
             <Icon name={toggleIcon} className="h-5 w-5" />
-          </button>
+          </HButton>
           <div className="min-w-0">
             <h1 className="text-lg font-bold text-gray-800 truncate sm:text-xl">{getPageTitle()}</h1>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-500 sm:text-sm">
@@ -531,7 +532,7 @@ const Header: React.FC<HeaderProps> = ({
             className="relative"
             onKeyDown={handleExportMenuKeyDown}
           >
-            <button
+            <HButton
               title="导出"
               onClick={handleExportMenuToggle}
               aria-haspopup="menu"
@@ -540,14 +541,14 @@ const Header: React.FC<HeaderProps> = ({
               className="p-2 rounded-full hover:bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 transition-smooth"
             >
               <Icon name="download" className="h-5 w-5" />
-            </button>
+            </HButton>
             <div
               className={`absolute right-0 mt-2 min-w-[140px] overflow-hidden rounded-md glass border-gray-200 shadow-strong transition-smooth ${
                 isExportMenuOpen ? 'block slide-in-bottom' : 'hidden'
               }`}
               role="menu"
             >
-              <button
+              <HButton
                 onClick={() => emitExport('export:markdown')}
                 className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
                 role="menuitem"
@@ -556,8 +557,8 @@ const Header: React.FC<HeaderProps> = ({
                 type="button"
               >
                 导出 Markdown
-              </button>
-              <button
+              </HButton>
+              <HButton
                 onClick={() => emitExport('export:word')}
                 className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
                 role="menuitem"
@@ -566,8 +567,8 @@ const Header: React.FC<HeaderProps> = ({
                 type="button"
               >
                 导出 Word
-              </button>
-              <button
+              </HButton>
+              <HButton
                 onClick={() => emitExport('export:pdf')}
                 className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
                 role="menuitem"
@@ -576,8 +577,8 @@ const Header: React.FC<HeaderProps> = ({
                 type="button"
               >
                 导出/打印 PDF
-              </button>
-              <button
+              </HButton>
+              <HButton
                 onClick={() => emitExport('export:json')}
                 className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
                 role="menuitem"
@@ -586,31 +587,31 @@ const Header: React.FC<HeaderProps> = ({
                 type="button"
               >
                 导出 JSON
-              </button>
+              </HButton>
             </div>
           </div>
-          <button
+          <HButton
             title="打印"
             onClick={() => emitExport('export:pdf')}
             type="button"
             className="p-2 rounded-full hover:bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
           >
             <Icon name="printer" className="h-5 w-5" />
-          </button>
-          <button
+          </HButton>
+          <HButton
             title="设置"
             type="button"
             className="p-2 rounded-full hover:bg-white text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
           >
             <Icon name="settings" className="h-5 w-5" />
-          </button>
-          <button
+          </HButton>
+          <HButton
             title="帮助"
             type="button"
             className="p-2 rounded-full hover:bg-white text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
           >
             <Icon name="helpCircle" className="h-5 w-5" />
-          </button>
+          </HButton>
         </div>
       </div>
     </header>
@@ -636,15 +637,15 @@ const FloatingScrollButtons: React.FC<FloatingScrollButtonsProps> = ({
         visible ? 'opacity-100 translate-y-0 pointer-events-auto' : 'opacity-0 translate-y-2 pointer-events-none'
       }`}
     >
-      <button
+      <HButton
         type="button"
         onClick={onScrollTop}
         className="flex items-center gap-2 rounded-full border glass px-4 py-2 text-xs font-semibold text-gray-600 shadow-medium hover:shadow-strong transition-smooth card-hover"
       >
         <Icon name="chevronDown" className="h-4 w-4 -rotate-90" />
         返回顶部
-      </button>
-      <button
+      </HButton>
+      <HButton
         type="button"
         onClick={onScrollLatest}
         className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-medium transition-smooth card-hover ${
@@ -654,7 +655,7 @@ const FloatingScrollButtons: React.FC<FloatingScrollButtonsProps> = ({
         <Icon name="chevronDown" className="h-4 w-4" />
         查看最新
         {highlightLatest && <span className="ml-1 h-2 w-2 rounded-full bg-white animate-ping" />}
-      </button>
+      </HButton>
     </div>
   );
 };

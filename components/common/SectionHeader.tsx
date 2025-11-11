@@ -1,5 +1,6 @@
 import React from 'react';
 import { Icon } from './Icon';
+import { HButton } from '../ui/HButton';
 
 export interface SectionHeaderProps {
   step?: number;
@@ -46,14 +47,14 @@ export const SectionHeader: React.FC<SectionHeaderProps> = ({
       <div className="flex items-center gap-2">
         {actions}
         {collapsible && (
-          <button
+          <HButton
             type="button"
             onClick={onToggle}
             className="p-1 rounded-full border text-gray-500 hover:text-gray-700 hover:border-gray-400 transition"
             aria-label={collapsed ? '展开内容' : '折叠内容'}
           >
             <Icon name="chevronDown" className={`h-4 w-4 transition-transform ${collapsed ? '-rotate-90' : 'rotate-0'}`} />
-          </button>
+          </HButton>
         )}
       </div>
     </div>
