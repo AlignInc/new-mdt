@@ -56,6 +56,61 @@ const getInitialPath = (): string => {
   }
 };
 
+type RouteMeta = {
+  navLabel: string;
+  title: string;
+  subtitle: string;
+  badge: string;
+};
+
+const ROUTE_META: Record<'preop' | 'difficultCase' | 'qc' | 'qa' | 'admin' | 'fallback', RouteMeta> = {
+  preop: {
+    navLabel: '术前评估',
+    title: '术前风险量化与讨论生成',
+    subtitle: '将关键指标录入、低中高风险判定、讨论生成与归档输出收束为一条可汇报的闭环链路。',
+    badge: '术前关口前置',
+  },
+  difficultCase: {
+    navLabel: 'MDT 共识',
+    title: 'MDT 共识与方案生成',
+    subtitle: '面向疑难病例展示多学科协同、方案比选与主持总结沉淀能力。',
+    badge: '多学科协同',
+  },
+  qc: {
+    navLabel: '质控复核',
+    title: '文书质控与风险复核',
+    subtitle: '通过结构化扫描、问题定位和整改建议，证明系统具备规范性复核能力。',
+    badge: '规范质控',
+  },
+  qa: {
+    navLabel: '病例问答',
+    title: '病例智能问答与连续追问',
+    subtitle: '围绕同一病例持续追问，展示上下文记忆、风险解释与辅助判断能力。',
+    badge: '智能问答',
+  },
+  admin: {
+    navLabel: '权限管理',
+    title: '角色与权限管理',
+    subtitle: '演示多角色权限边界与系统治理能力。',
+    badge: '治理配置',
+  },
+  fallback: {
+    navLabel: '系统总览',
+    title: '数智术安演示系统',
+    subtitle: '面向院领导、信息科和客户演示的一体化术前安全与文书平台。',
+    badge: '系统总览',
+  },
+};
+
+const getRouteMeta = (pathname: string): RouteMeta => {
+  if (pathname.startsWith('/preop')) return ROUTE_META.preop;
+  if (pathname.startsWith('/difficult-case')) return ROUTE_META.difficultCase;
+  if (pathname.startsWith('/qc')) return ROUTE_META.qc;
+  if (pathname.startsWith('/qa')) return ROUTE_META.qa;
+  if (pathname.startsWith('/admin')) return ROUTE_META.admin;
+  return ROUTE_META.fallback;
+};
+
 
 const App: React.FC = () => {
   const initialPath = getInitialPath();
@@ -322,7 +377,6 @@ const MainLayout: React.FC = () => {
         <main
           ref={handleMainRef}
           className="flex-1 overflow-y-auto min-h-0"
-          style={{ minHeight: 'calc(var(--app-height, 100vh) - 4rem)', height: 'calc(var(--app-height, 100vh) - 4rem)' }}
         >
           <Outlet />
         </main>
@@ -345,11 +399,13 @@ const Sidebar: React.FC<SidebarProps> = ({
   onCloseMobile,
   onToggleCollapse,
 }) => {
+  const location = useLocation();
+  const activeMeta = getRouteMeta(location.pathname);
   const navItems: Array<{ to: string; icon: IconName; label: string }> = [
-    { to: '/preop', icon: 'fileSignature', label: '术前讨论' },
-    { to: '/difficult-case', icon: 'users', label: 'MDT 记录' },
-    { to: '/qc', icon: 'shieldCheck', label: '病历质控' },
-    { to: '/qa', icon: 'helpCircle', label: '自由问答' },
+    { to: '/preop', icon: 'fileSignature', label: ROUTE_META.preop.navLabel },
+    { to: '/difficult-case', icon: 'users', label: ROUTE_META.difficultCase.navLabel },
+    { to: '/qc', icon: 'shieldCheck', label: ROUTE_META.qc.navLabel },
+    { to: '/qa', icon: 'helpCircle', label: ROUTE_META.qa.navLabel },
     // { to: '/admin', icon: 'users', label: '权限管理' }, // Admin page exists but is hidden from nav for now
   ];
   
@@ -365,17 +421,17 @@ const Sidebar: React.FC<SidebarProps> = ({
       role="navigation"
     >
       <div
-        className={`h-16 flex items-center border-b border-gray-700 px-4 ${collapsed ? 'lg:px-3 lg:justify-center' : ''}`}
+        className={`h-20 flex items-center border-b border-white/10 px-4 ${collapsed ? 'lg:px-3 lg:justify-center' : ''}`}
       >
         <div className="flex items-center flex-1 min-w-0">
           <div
-            className={`h-10 w-10 bg-white rounded-full flex items-center justify-center ${collapsed ? '' : 'mr-2'} flex-shrink-0`}
+            className={`h-10 w-10 rounded-2xl bg-white/95 flex items-center justify-center ${collapsed ? '' : 'mr-2'} flex-shrink-0`}
           >
             <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
           </div>
           <div className={`ml-2 ${collapsed ? 'lg:hidden' : ''}`}>
-            <h1 className="text-base font-bold leading-tight text-white">邯郸市第一医院</h1>
-            <p className="text-xs text-gray-300">文书系统</p>
+            <h1 className="text-base font-semibold leading-tight text-white">邯郸市第一医院</h1>
+            <p className="text-xs text-slate-300">数智术安演示系统</p>
           </div>
         </div>
         <button
@@ -388,6 +444,9 @@ const Sidebar: React.FC<SidebarProps> = ({
         </button>
       </div>
       <nav className="flex-1 px-2 py-4 space-y-2 overflow-y-auto" aria-label="主导航">
+        <div className={`px-4 pb-2 text-[11px] font-semibold tracking-[0.26em] text-slate-400 uppercase ${collapsed ? 'lg:hidden' : ''}`}>
+          核心演示模块
+        </div>
         {navItems.map((item) => (
           <NavLink
             key={item.label}
@@ -403,8 +462,8 @@ const Sidebar: React.FC<SidebarProps> = ({
                 collapsed ? 'lg:px-3 lg:justify-center' : ''
               } py-2.5 text-sm font-medium ${
                 isActive
-                  ? 'bg-brand-blue text-white'
-                  : 'text-gray-300 hover:bg-gray-700 hover:text-white'
+                  ? 'border border-blue-300/20 bg-blue-400/14 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04)]'
+                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
               }`
             }
           >
@@ -417,18 +476,24 @@ const Sidebar: React.FC<SidebarProps> = ({
         ))}
       </nav>
       <div className="p-4 border-t border-gray-700 mt-auto space-y-3">
+        <div className={`rounded-2xl border border-white/10 bg-white/5 p-3 ${collapsed ? 'lg:hidden' : ''}`}>
+          <p className="text-[10px] font-semibold tracking-[0.26em] text-slate-400 uppercase">演示焦点</p>
+          <p className="mt-2 text-sm font-semibold text-white">{activeMeta.badge}</p>
+          <p className="mt-1 text-xs leading-5 text-slate-300">{activeMeta.subtitle}</p>
+          <p className="mt-2 text-[11px] text-slate-400">适用对象：医院领导 / 信息科 / 客户汇报</p>
+        </div>
         <div className={`flex items-center ${collapsed ? 'lg:justify-center' : ''}`}>
-          <div className="h-10 w-10 rounded-full bg-brand-green flex items-center justify-center font-bold">L</div>
+          <div className="h-10 w-10 rounded-full bg-brand-green/20 border border-brand-green/20 text-brand-green flex items-center justify-center font-bold">演</div>
           <div className={`ml-3 text-left ${collapsed ? 'lg:hidden' : ''}`}>
-            <p className="text-sm font-semibold text-white">李医生</p>
-            <p className="text-xs text-gray-300">普外科 主任医师</p>
+            <p className="text-sm font-semibold text-white">演示账号</p>
+            <p className="text-xs text-gray-300">围术期数智安全平台</p>
           </div>
         </div>
         {isDesktop && (
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:flex items-center justify-center w-full rounded-md border border-gray-700 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-gray-700 hover:text-white"
+            className="hidden lg:flex items-center justify-center w-full rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-white/6 hover:text-white"
             aria-label={collapsed ? '展开导航栏' : '收起导航栏'}
           >
             <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="h-4 w-4" />
@@ -450,15 +515,7 @@ const Header: React.FC<HeaderProps> = ({
   const exportMenuRef = React.useRef<HTMLDivElement | null>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = React.useState(false);
   const { caseNumber } = useCaseMetadata();
-
-  const getPageTitle = () => {
-      if (location.pathname.startsWith('/preop')) return '术前讨论';
-      if (location.pathname.startsWith('/difficult-case')) return 'MDT 记录';
-      if (location.pathname.startsWith('/qc')) return '病历质控';
-      if (location.pathname.startsWith('/qa')) return '自由问答';
-      if (location.pathname.startsWith('/admin')) return '角色与权限';
-      return '文书系统';
-  }
+  const meta = getRouteMeta(location.pathname);
 
   const currentDate = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
@@ -504,28 +561,32 @@ const Header: React.FC<HeaderProps> = ({
   };
 
   return (
-    <header className="h-16 glass border-b border-gray-200 flex-shrink-0 z-10 shadow-soft">
-      <div className="flex items-center justify-between h-full px-4 sm:px-6">
-        <div className="flex items-center gap-3 min-w-0">
+    <header className="glass border-b border-gray-200 flex-shrink-0 z-10 shadow-soft">
+      <div className="flex flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-between">
+        <div className="flex items-start gap-3 min-w-0">
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="inline-flex items-center justify-center rounded-md p-2 text-gray-600 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            className="mt-1 inline-flex items-center justify-center rounded-full border border-slate-200 bg-white/85 p-2 text-gray-600 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
             aria-label={toggleLabel}
             aria-expanded={isDesktop ? !isSidebarCollapsed : isMobileSidebarOpen}
           >
             <Icon name={toggleIcon} className="h-5 w-5" />
           </button>
           <div className="min-w-0">
-            <h1 className="text-lg font-bold text-gray-800 truncate sm:text-xl">{getPageTitle()}</h1>
-            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-gray-500 sm:text-sm">
-              <span>病例号: {caseNumber?.trim() || '—'}</span>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-gray-500">
+              <span className="inline-flex items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 font-semibold text-brand-blue">
+                {meta.badge}
+              </span>
+              <span>病例号：{caseNumber?.trim() || '—'}</span>
               <span className="hidden sm:inline" aria-hidden="true">|</span>
               <span className="truncate">{currentDate}</span>
             </div>
+            <h1 className="mt-2 text-xl font-semibold text-gray-800 sm:text-2xl">{meta.title}</h1>
+            <p className="mt-1 max-w-3xl text-sm leading-6 text-gray-600">{meta.subtitle}</p>
           </div>
         </div>
-        <div className="flex items-center space-x-1 sm:space-x-2">
+        <div className="flex items-center flex-wrap gap-2 lg:justify-end">
           <div
             ref={exportMenuRef}
             className="relative"
@@ -537,12 +598,13 @@ const Header: React.FC<HeaderProps> = ({
               aria-haspopup="menu"
               aria-expanded={isExportMenuOpen}
               type="button"
-              className="p-2 rounded-full hover:bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 transition-smooth"
+              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40 transition-smooth"
             >
               <Icon name="download" className="h-5 w-5" />
+              <span>导出演示材料</span>
             </button>
             <div
-              className={`absolute right-0 mt-2 min-w-[140px] overflow-hidden rounded-md glass border-gray-200 shadow-strong transition-smooth ${
+              className={`absolute right-0 mt-2 min-w-[160px] overflow-hidden rounded-2xl glass border-gray-200 shadow-strong transition-smooth ${
                 isExportMenuOpen ? 'block slide-in-bottom' : 'hidden'
               }`}
               role="menu"
@@ -593,23 +655,10 @@ const Header: React.FC<HeaderProps> = ({
             title="打印"
             onClick={() => emitExport('export:pdf')}
             type="button"
-            className="p-2 rounded-full hover:bg-white text-gray-600 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
           >
             <Icon name="printer" className="h-5 w-5" />
-          </button>
-          <button
-            title="设置"
-            type="button"
-            className="p-2 rounded-full hover:bg-white text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
-          >
-            <Icon name="settings" className="h-5 w-5" />
-          </button>
-          <button
-            title="帮助"
-            type="button"
-            className="p-2 rounded-full hover:bg-white text-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
-          >
-            <Icon name="helpCircle" className="h-5 w-5" />
+            <span>打印预览</span>
           </button>
         </div>
       </div>
@@ -648,7 +697,7 @@ const FloatingScrollButtons: React.FC<FloatingScrollButtonsProps> = ({
         type="button"
         onClick={onScrollLatest}
         className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-medium transition-smooth card-hover ${
-          highlightLatest ? 'bg-brand-blue pulse-glow' : 'bg-brand-blue/90 hover:bg-brand-blue shadow-glow-blue'
+          highlightLatest ? 'bg-brand-blue shadow-glow-blue' : 'bg-brand-blue/90 hover:bg-brand-blue shadow-glow-blue'
         }`}
       >
         <Icon name="chevronDown" className="h-4 w-4" />

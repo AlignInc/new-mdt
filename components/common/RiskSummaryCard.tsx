@@ -28,7 +28,7 @@ export const RiskSummaryCard: React.FC<RiskSummaryCardProps> = ({ assessment }) 
   const isReady = assessment.ready !== false;
 
   return (
-    <div className="rounded-lg border bg-white p-4 shadow-soft">
+    <div className="rounded-[22px] border border-slate-200 bg-white p-4 shadow-soft">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-xs text-gray-500">风险等级</p>

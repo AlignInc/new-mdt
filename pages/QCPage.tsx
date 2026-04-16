@@ -17,6 +17,14 @@ const SCAN_MESSAGES = [
     '分析完成'
 ];
 
+const QC_PROOF_POINTS = [
+    '导入文书后自动完成完整性、规范性、逻辑性与风险复核。',
+    '每一项问题均可定位到原文片段，便于现场说明问题来源。',
+    '综合评分、整改建议与留痕报告同步输出。',
+];
+
+const QC_STAGES = ['导入文书', '执行五段式扫描', '定位问题片段', '输出整改建议'];
+
 const defaultRecordText = formatRecordToString(MOCK_PREOP_RECORD);
 
 export const QCPage: React.FC = () => {
@@ -83,14 +91,81 @@ export const QCPage: React.FC = () => {
         setError(null);
     };
 
+    const qcHighlights = [
+        {
+            label: '演示文书',
+            value: recordText.trim() ? '已载入' : '待录入',
+            helper: recordText.trim() ? '默认病例可直接启动复核' : '请先补充待复核文书',
+        },
+        {
+            label: '扫描维度',
+            value: '5 项',
+            helper: '完整性、规范性、逻辑性、风险与整改建议',
+        },
+        {
+            label: '演示结果',
+            value: '报告',
+            helper: '同步输出评分、问题定位与整改提示',
+        },
+    ];
+
     return (
-        <div className="p-6 h-full flex flex-col">
-            <header className="mb-6 flex-shrink-0">
-                <h1 className="text-3xl font-bold text-gray-800 tracking-tight">文书质控中心</h1>
-                <p className="text-gray-500">粘贴文书（支持 Markdown），系统按“完整性/规范性/逻辑性/风险/建议”进行五段式质控。</p>
-            </header>
-            <div className="glass p-6 rounded-xl shadow-medium border border-gray-200 flex-1 flex flex-col overflow-hidden card-hover transition-smooth">
-                {scanStatus === 'idle' && <IdleView onStartScan={handleStartScan} recordText={recordText} setRecordText={setRecordText} error={error} />}
+        <div className="demo-page h-full">
+            <section className="demo-page-hero">
+                <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+                    <div className="min-w-0">
+                        <span className="demo-page-kicker">规范质控</span>
+                        <h1 className="demo-page-title mt-4">文书质控与风险复核</h1>
+                        <p className="demo-page-summary">导入既有文书后立即完成结构化扫描，现场展示问题定位、风险提示与整改建议，突出平台的规范治理能力。</p>
+                        <div className="mt-4 flex flex-wrap gap-2">
+                            {QC_PROOF_POINTS.map(item => (
+                                <span key={item} className="inline-flex items-center rounded-full border border-slate-200 bg-white/78 px-3 py-1.5 text-xs font-medium text-slate-600">
+                                    {item}
+                                </span>
+                            ))}
+                        </div>
+                        <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-500">
+                            <span className="font-semibold text-slate-400">演示链路</span>
+                            {QC_STAGES.map((stage, index) => (
+                                <span key={`qc-stage-${stage}`} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">
+                                    <span className="text-slate-400">{String(index + 1).padStart(2, '0')}</span>
+                                    <span>{stage}</span>
+                                </span>
+                            ))}
+                        </div>
+                    </div>
+                    <div className="flex w-full max-w-[540px] flex-col gap-3 xl:items-end">
+                        <button
+                            onClick={handleStartScan}
+                            disabled={!recordText.trim()}
+                            className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-blue px-5 py-3 text-sm font-semibold text-white shadow-glow-blue transition-smooth hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed"
+                        >
+                            <Icon name="play" className="h-4 w-4" />
+                            一键启动复核
+                        </button>
+                        <p className="text-xs text-slate-500 xl:text-right">默认已载入演示文书，可直接展示“导入-扫描-定位-建议”全流程。</p>
+                        <div className="grid w-full gap-3 sm:grid-cols-3">
+                            {qcHighlights.map(item => (
+                                <div key={item.label} className="demo-stat-card">
+                                    <p className="demo-stat-label">{item.label}</p>
+                                    <p className="demo-stat-value">{item.value}</p>
+                                    <p className="demo-stat-helper">{item.helper}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <div className="glass p-6 rounded-[28px] flex-1 flex flex-col overflow-hidden">
+                {scanStatus === 'idle' && (
+                    <IdleView
+                        onStartScan={handleStartScan}
+                        onRestoreDemo={() => setRecordText(defaultRecordText)}
+                        recordText={recordText}
+                        setRecordText={setRecordText}
+                        error={error}
+                    />
+                )}
                 {scanStatus === 'scanning' && <ScanningView progress={progress} message={message} />}
                 {scanStatus === 'completed' && qcResult && <CompletedView result={qcResult} recordText={recordText} onReset={handleReset} />}
             </div>
@@ -98,16 +173,38 @@ export const QCPage: React.FC = () => {
     );
 };
 
-const IdleView: React.FC<{ onStartScan: () => void, recordText: string, setRecordText: (t: string) => void, error: string | null }> = ({ onStartScan, recordText, setRecordText, error }) => {
+const IdleView: React.FC<{ onStartScan: () => void, onRestoreDemo: () => void, recordText: string, setRecordText: (t: string) => void, error: string | null }> = ({ onStartScan, onRestoreDemo, recordText, setRecordText, error }) => {
     const [tab, setTab] = useState<'edit'|'preview'>('edit');
     const rendered = { __html: marked.parse(recordText || '') as string };
     return (
         <div className="flex flex-col h-full">
+            <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+                <div>
+                    <div className="text-[11px] font-semibold tracking-[0.24em] text-gray-400 uppercase">演示起手</div>
+                    <h2 className="mt-2 text-xl font-semibold text-gray-800">待复核文书已就绪</h2>
+                    <p className="mt-1 text-sm leading-6 text-gray-500">建议保留默认病例，直接启动复核；也可现场修改文书后再次扫描，展示系统对不同输入的响应能力。</p>
+                    <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-500">
+                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">默认演示文书已载入</span>
+                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">点击发现项可回定位原文</span>
+                        <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5">综合评分同步输出</span>
+                    </div>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                    <button onClick={onRestoreDemo} className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 transition-smooth hover:bg-slate-50">
+                        <Icon name="fileSignature" className="h-4 w-4" />
+                        恢复演示文书
+                    </button>
+                    <button onClick={onStartScan} className="inline-flex items-center gap-2 rounded-full bg-brand-blue px-5 py-2.5 text-sm font-semibold text-white shadow-glow-blue transition-smooth hover:bg-blue-600 disabled:bg-gray-300 disabled:cursor-not-allowed" disabled={!recordText.trim()}>
+                        <Icon name="search" className="h-4 w-4" />
+                        启动质控复核
+                    </button>
+                </div>
+            </div>
             <div className="flex items-center justify-between mb-2">
-                <label htmlFor="record-input" className="text-lg font-semibold text-gray-800">待质控文书</label>
+                <label htmlFor="record-input" className="text-lg font-semibold text-gray-800">待复核文书</label>
                 <div className="space-x-2">
-                    <button onClick={() => setTab('edit')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='edit'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>编辑</button>
-                    <button onClick={() => setTab('preview')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='preview'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>预览</button>
+                    <button onClick={() => setTab('edit')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='edit'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>录入文书</button>
+                    <button onClick={() => setTab('preview')} className={`text-sm px-3 py-1.5 rounded-md border ${tab==='preview'?'bg-white text-brand-blue border-brand-blue':'bg-white text-gray-600 hover:bg-white'}`}>结构预览</button>
                 </div>
             </div>
             <div className="flex-1 border rounded-lg bg-white overflow-hidden">
@@ -116,7 +213,7 @@ const IdleView: React.FC<{ onStartScan: () => void, recordText: string, setRecor
                         id="record-input"
                         value={recordText}
                         onChange={e => setRecordText(e.target.value)}
-                        placeholder="请粘贴待质控的文书内容（支持 Markdown）"
+                        placeholder="请粘贴待复核的文书内容（支持 Markdown）"
                         className="w-full h-full p-3.5 border-0 focus:outline-none text-sm font-mono resize-none"
                     />
                 ) : (
@@ -124,12 +221,6 @@ const IdleView: React.FC<{ onStartScan: () => void, recordText: string, setRecor
                 )}
             </div>
             {error && <p className="text-danger text-sm mt-2 text-center">{error}</p>}
-            <div className="mt-4 text-center">
-                <button onClick={onStartScan} className="bg-brand-blue text-white font-semibold py-3 px-8 rounded-xl hover:bg-blue-600 transition-smooth shadow-glow-blue text-lg disabled:bg-gray-400 disabled:cursor-not-allowed" disabled={!recordText.trim()}>
-                    <Icon name="search" className="inline-block h-5 w-5 mr-2" />
-                    开始质控
-                </button>
-            </div>
         </div>
     );
 };
@@ -146,7 +237,7 @@ const ScanningView: React.FC<{ progress: number; message: string }> = ({ progres
                 style={{ width: `${progress}%` }}
             ></div>
         </div>
-        <p className="text-2xl font-mono font-bold mt-4 bg-gradient-to-r from-blue-600 to-brand-blue bg-clip-text text-transparent">{Math.round(progress)}%</p>
+        <p className="mt-4 text-2xl font-semibold text-brand-blue">{Math.round(progress)}%</p>
     </div>
 );
 
@@ -189,13 +280,13 @@ const CompletedView: React.FC<{ result: ComplexQCResult; recordText: string; onR
     return (
         <div className="w-full flex flex-col h-full">
             <div className="flex justify-between items-center mb-4 flex-shrink-0">
-                <h2 className="text-2xl font-bold text-gray-800">质控报告</h2>
-                <button onClick={onReset} className="bg-gray-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-gray-700 transition-smooth shadow-medium hover:shadow-strong">
-                    扫描新病历
+                <h2 className="text-2xl font-bold text-gray-800">质控复核报告</h2>
+                <button onClick={onReset} className="bg-gray-600 text-white font-bold py-2 px-4 rounded-2xl hover:bg-gray-700 transition-smooth shadow-medium hover:shadow-strong">
+                    扫描新文书
                 </button>
             </div>
 
-            <div className="glass-blue rounded-lg p-4 mb-6 border border-blue-200 grid grid-cols-12 gap-6 items-center flex-shrink-0 shadow-soft">
+            <div className="glass-blue rounded-[24px] p-4 mb-6 border border-blue-200 grid grid-cols-12 gap-6 items-center flex-shrink-0 shadow-soft">
                 <div className="col-span-2 flex flex-col items-center justify-center">
                     <p className="text-sm text-gray-500">综合评分</p>
                     <p className="text-5xl font-bold text-brand-blue">{result.overallScore}</p>
