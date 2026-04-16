@@ -48,18 +48,21 @@ describe('fetchWithRetry', () => {
   });
 
   it('应该在达到最大重试次数后抛出错误', async () => {
-    const mockFn = vi.fn().mockRejectedValue(new Error('Persistent error'));
+    const error = new Error('Persistent error');
+    error.name = 'NetworkError';
+    const mockFn = vi.fn().mockRejectedValue(error);
 
     const promise = fetchWithRetry(mockFn, {
       maxRetries: 2,
       initialDelay: 100,
       jitter: false,
     });
+    const rejection = expect(promise).rejects.toThrow('Persistent error');
 
     // 推进所有timer
     await vi.runAllTimersAsync();
 
-    await expect(promise).rejects.toThrow('Persistent error');
+    await rejection;
     expect(mockFn).toHaveBeenCalledTimes(3); // 初始 + 2次重试
   });
 
@@ -78,10 +81,11 @@ describe('fetchWithRetry', () => {
       jitter: false,
       onRetry,
     });
+    const rejection = expect(promise).rejects.toThrow();
 
     await vi.runAllTimersAsync();
 
-    await expect(promise).rejects.toThrow();
+    await rejection;
 
     // 验证延迟: 1s, 2s, 4s
     expect(delays[0]).toBe(1000);
@@ -105,10 +109,11 @@ describe('fetchWithRetry', () => {
       jitter: false,
       onRetry,
     });
+    const rejection = expect(promise).rejects.toThrow();
 
     await vi.runAllTimersAsync();
 
-    await expect(promise).rejects.toThrow();
+    await rejection;
 
     // 验证延迟不超过maxDelay: 1s, 2s, 3s, 3s, 3s
     expect(delays.every(delay => delay <= 3000)).toBe(true);
@@ -129,10 +134,11 @@ describe('fetchWithRetry', () => {
       maxRetries: 3,
       shouldRetry,
     });
+    const rejection = expect(promise).rejects.toThrow('Client error');
 
     await vi.runAllTimersAsync();
 
-    await expect(promise).rejects.toThrow('Client error');
+    await rejection;
     expect(mockFn).toHaveBeenCalledTimes(1); // 不应该重试
     expect(shouldRetry).toHaveBeenCalledWith(error, 0);
   });
@@ -149,11 +155,12 @@ describe('fetchWithRetry', () => {
       timeout: 5000,
       maxRetries: 0,
     });
+    const rejection = expect(promise).rejects.toThrow('timeout');
 
     // 推进到超时
     await vi.advanceTimersByTimeAsync(5000);
 
-    await expect(promise).rejects.toThrow('timeout');
+    await rejection;
   });
 });
 
@@ -215,10 +222,11 @@ describe('retryFetch', () => {
     const promise = retryFetch('https://api.example.com/data', undefined, {
       maxRetries: 3,
     });
+    const rejection = expect(promise).rejects.toThrow('HTTP 400');
 
     await vi.runAllTimersAsync();
 
-    await expect(promise).rejects.toThrow('HTTP 400');
+    await rejection;
     expect(global.fetch).toHaveBeenCalledTimes(1); // 不应该重试
   });
 });

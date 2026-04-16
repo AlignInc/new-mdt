@@ -130,12 +130,16 @@ export async function fetchWithRetry<T>(
  */
 function defaultShouldRetry(error: RetryableError, attempt: number): boolean {
   // 网络错误
-  if (error.name === 'NetworkError' || error.name === 'TypeError') {
+  if (
+    error.name === 'NetworkError' ||
+    error.name === 'TypeError' ||
+    /network error|fetch failed|econnreset|socket hang up|temporarily unavailable/i.test(error.message || '')
+  ) {
     return true;
   }
 
   // HTTP 5xx 服务器错误
-  if (error.status >= 500 && error.status < 600) {
+  if (typeof error.status === 'number' && error.status >= 500 && error.status < 600) {
     return true;
   }
 
@@ -152,16 +156,24 @@ function defaultShouldRetry(error: RetryableError, attempt: number): boolean {
  * 为Promise添加超时控制
  */
 function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  return Promise.race([
-    promise,
-    new Promise<never>((_, reject) => {
-      setTimeout(() => {
-        const error = new Error(`Request timeout after ${timeoutMs}ms`);
-        error.name = 'TimeoutError';
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => {
+      const error = new Error(`Request timeout after ${timeoutMs}ms`);
+      error.name = 'TimeoutError';
+      reject(error);
+    }, timeoutMs);
+
+    promise.then(
+      (value) => {
+        clearTimeout(timer);
+        resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
         reject(error);
-      }, timeoutMs);
-    }),
-  ]);
+      },
+    );
+  });
 }
 
 /**
@@ -209,9 +221,10 @@ export async function retryFetch(
       shouldRetry: (error) => {
         // 只重试5xx服务器错误和网络错误
         return (
-          error.status >= 500 ||
+          (typeof error.status === 'number' && error.status >= 500) ||
           error.name === 'NetworkError' ||
-          error.name === 'TimeoutError'
+          error.name === 'TimeoutError' ||
+          /network error|fetch failed/i.test(error.message || '')
         );
       },
       ...options,

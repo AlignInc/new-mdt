@@ -20,11 +20,13 @@ import { SectionCard } from '../components/common/SectionCard';
 import { buildReasoningBlueprint, ReasoningBlueprint } from '../lib/reasoningTemplates';
 import { DEPARTMENT_DICTIONARY, DepartmentDictionaryItem } from '../data';
 import { useCaseMetadata } from '../lib/caseMetadata';
+import { RiskSummaryCard } from '../components/common/RiskSummaryCard';
+import { assessRiskLevel, RiskAssessment } from '../lib/riskAssessment';
 
 
 // --- Type Definitions ---
 type TemplateType = 'preop' | 'difficult_case';
-type GenerationStep = 'idle' | 'discussing' | 'editing' | 'finalizing' | 'finished';
+type GenerationStep = 'idle' | 'discussing' | 'editing' | 'finalizing' | 'qc_running' | 'qc_review' | 'finished';
 type ReasoningViewMode = 'concise' | 'detailed';
 
 interface PageProps {
@@ -106,6 +108,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         resetCaseNumber: resetGlobalCaseNumber,
     } = useCaseMetadata();
     const blueprint = useMemo<ReasoningBlueprint>(() => buildReasoningBlueprint(mode, inputs), [mode, inputs]);
+    const riskAssessment = useMemo<RiskAssessment>(() => assessRiskLevel(inputs), [inputs]);
     const registerCustomDepartment = React.useCallback((dept: string) => {
         const normalized = (dept || '').trim();
         if (!normalized) return;
@@ -822,7 +825,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                         disabled={isGenerateDisabled || isLoading}
                         className="w-full flex items-center justify-center bg-brand-green text-white font-semibold py-3.5 px-6 rounded-xl hover:bg-green-600 disabled:bg-gray-300 disabled:cursor-not-allowed transition-smooth text-lg shadow-glow-green"
                     >
-                         {isLoading && generationStep === 'discussing' ? <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" /> : <Icon name="sparkles" className="h-6 w-6 mr-3" />}
+                         {isLoading ? <Icon name="loader" className="h-6 w-6 mr-3 animate-spin" /> : <Icon name="sparkles" className="h-6 w-6 mr-3" />}
                         开始讨论
                     </button>
                 </div>
@@ -850,6 +853,7 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
                         reasoningMode={reasoningMode}
                         onReasoningModeChange={setReasoningMode}
                         blueprint={blueprint}
+                        riskAssessment={riskAssessment}
                         paused={paused}
                         onTogglePause={() => setPaused(p => !p)}
                         speed={speed}
@@ -979,11 +983,12 @@ const DiscussionView: React.FC<{
     reasoningMode: ReasoningViewMode;
     onReasoningModeChange: (mode: ReasoningViewMode) => void;
     blueprint: ReasoningBlueprint;
+    riskAssessment: RiskAssessment;
     paused: boolean;
     onTogglePause: () => void;
     speed: 0.5 | 0.75 | 1 | 1.5 | 2;
     onSpeedChange: (value: 0.5 | 0.75 | 1 | 1.5 | 2) => void;
-}> = ({ mode, messages, editedContent, onEdit, onGenerateRecord, step, isLoading, showEvidence, toggleEvidence, inputs, rawTranscript, recordContent, manualRecord, reasoningMode, onReasoningModeChange, blueprint, paused, onTogglePause, speed, onSpeedChange }) => {
+}> = ({ mode, messages, editedContent, onEdit, onGenerateRecord, step, isLoading, showEvidence, toggleEvidence, inputs, rawTranscript, recordContent, manualRecord, reasoningMode, onReasoningModeChange, blueprint, riskAssessment, paused, onTogglePause, speed, onSpeedChange }) => {
     const panelRef = useRef<HTMLDivElement>(null);
     const discussionListRef = useRef<HTMLDivElement>(null);
     const messageRefs = useRef<Map<string, React.RefObject<HTMLDivElement>>>(new Map());
@@ -1077,7 +1082,7 @@ const DiscussionView: React.FC<{
                                 </details>
                             )}
                         </div>
-                        <BlueprintCard blueprint={blueprint} />
+                        <BlueprintCard blueprint={blueprint} riskAssessment={riskAssessment} />
                     </div>
                 </SectionCard>
 
@@ -1557,8 +1562,9 @@ const priorityTone: Record<'高' | '中' | '低', string> = {
     低: 'text-gray-500',
 };
 
-const BlueprintCard: React.FC<{ blueprint: ReasoningBlueprint }> = ({ blueprint }) => (
+const BlueprintCard: React.FC<{ blueprint: ReasoningBlueprint; riskAssessment: RiskAssessment }> = ({ blueprint, riskAssessment }) => (
     <div className="bg-white border border-dashed rounded-lg p-4 text-sm text-gray-700 space-y-3">
+        <RiskSummaryCard assessment={riskAssessment} />
         <div>
             <p className="text-xs text-gray-500">识别主病种</p>
             <p className="text-base font-semibold text-gray-800">{blueprint.primaryDisease}</p>

@@ -1,5 +1,5 @@
 import { PreopInputs, DifficultCaseInputs, DiscussionMessage } from '../discussionData';
-import { ComplexQCResult, Attendee, Role } from '../types';
+import { ComplexQCResult, Attendee, Role, FindingSeverity } from '../types';
 import { fetchWithRetry } from './utils/retry';
 
 const API_KEY = process.env.API_KEY || process.env.OPENROUTER_API_KEY;
@@ -343,6 +343,7 @@ interface CompletionResponse {
   choices?: Array<{
     message?: {
       content?: string;
+      reasoning?: string;
       reasoning_details?: Array<{
         summary?: string;
       }>;
@@ -601,7 +602,7 @@ async function generateAgentTurn(
     '务必仅返回 JSON，不要添加额外文本或 Markdown 包裹。'
   ].join('\n');
 
-  const requestPayload = [
+  const requestPayload: ChatMessage[] = [
     { role: 'system', content: systemPrompt },
     { role: 'user', content: userPrompt },
   ];
@@ -890,7 +891,7 @@ ${byDept}
 
 export async function generateFinalReport(mode: 'preop' | 'difficult_case', inputs: Partial<PreopInputs & DifficultCaseInputs>, discussionMd: string, participants: Attendee[] = []): Promise<string> {
     const prompt = getFinalReportPrompt(mode, inputs, discussionMd, participants);
-    const payload = [{ role: 'user', content: prompt }];
+    const payload: ChatMessage[] = [{ role: 'user', content: prompt }];
     const resp = await openrouterChat(payload, { extra: { response_format: OPENROUTER_RESPONSE_FORMAT } });
     const json = await resp.json();
     let text = extractTextFromCompletion(json);
@@ -967,7 +968,7 @@ const QC_PROMPT = (recordText: string) => `
 病例如下：\n---\n${recordText}\n---`;
 
 export async function runQCAnalysis(recordText: string): Promise<ComplexQCResult> {
-  const payload = [{ role: 'user', content: QC_PROMPT(recordText) }];
+  const payload: ChatMessage[] = [{ role: 'user', content: QC_PROMPT(recordText) }];
 
   const attempt = async (model?: string, preferSecondary = false): Promise<ComplexQCResult> => {
     const providerExtra = preferSecondary ? (SECONDARY_PROVIDER_EXTRA || DEFAULT_PROVIDER_EXTRA || {}) : {};
