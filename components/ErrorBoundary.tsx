@@ -115,8 +115,8 @@ const GlobalErrorFallback: React.FC<{
   error: Error | null;
   onReload: () => void;
 }> = ({ error, onReload }) => (
-  <div className="flex flex-col items-center justify-center min-h-screen bg-gradient-bg-subtle p-6">
-    <div className="glass shadow-strong rounded-2xl p-8 max-w-lg w-full text-center">
+  <div className="flex flex-col items-center justify-center min-h-screen bg-slate-100 p-6">
+    <div className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-strong">
       <div className="mb-6">
         <div className="inline-flex items-center justify-center w-20 h-20 rounded-full bg-red-100 mb-4">
           <Icon name="alertTriangle" className="h-10 w-10 text-red-600" />
@@ -147,7 +147,7 @@ const GlobalErrorFallback: React.FC<{
       <div className="space-y-3">
         <button
           onClick={onReload}
-          className="w-full bg-brand-blue text-white font-semibold py-3 px-6 rounded-xl hover:bg-blue-600 transition-smooth shadow-glow-blue"
+          className="w-full bg-brand-blue text-white font-semibold py-3 px-6 rounded-xl hover:bg-blue-600 transition-smooth"
         >
           <Icon name="loader" className="inline-block h-5 w-5 mr-2 -rotate-90" />
           刷新页面
@@ -173,7 +173,7 @@ const PageErrorFallback: React.FC<{
   onReset: () => void;
 }> = ({ error, onReset }) => (
   <div className="flex flex-col items-center justify-center h-full p-6">
-    <div className="glass shadow-medium rounded-xl p-6 max-w-md w-full text-center">
+    <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 text-center shadow-medium">
       <div className="mb-4">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-yellow-100 mb-3">
           <Icon name="alertTriangle" className="h-8 w-8 text-yellow-600" />

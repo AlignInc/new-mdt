@@ -6,6 +6,20 @@ import { Icon } from '../components/common/Icon';
 import { runQCAnalysisWithFallback } from '../lib/ai';
 import { marked } from 'marked';
 
+const escapeHtml = (value: string): string =>
+    value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+const renderSafeMarkdown = (value: string): string => {
+    const renderer = new marked.Renderer();
+    renderer.html = ({ text }) => escapeHtml(text);
+    return marked.parse(value || '', { renderer }) as string;
+};
+
 const SCAN_MESSAGES = [
     '正在初始化质控引擎...',
     '正在载入文书...',
@@ -175,7 +189,7 @@ export const QCPage: React.FC = () => {
 
 const IdleView: React.FC<{ onStartScan: () => void, onRestoreDemo: () => void, recordText: string, setRecordText: (t: string) => void, error: string | null }> = ({ onStartScan, onRestoreDemo, recordText, setRecordText, error }) => {
     const [tab, setTab] = useState<'edit'|'preview'>('edit');
-    const rendered = { __html: marked.parse(recordText || '') as string };
+    const rendered = { __html: renderSafeMarkdown(recordText || '') };
     return (
         <div className="flex flex-col h-full">
             <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -314,7 +328,7 @@ const CompletedView: React.FC<{ result: ComplexQCResult; recordText: string; onR
                     </div>
                     <div className="p-4 overflow-y-auto">
                         {view === 'preview' ? (
-                          <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: marked.parse(recordText||'') as string }} />
+                          <div className="prose max-w-none" dangerouslySetInnerHTML={{ __html: renderSafeMarkdown(recordText || '') }} />
                         ) : (
                           <HighlightedText text={recordText} finding={activeFinding} />
                         )}

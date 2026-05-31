@@ -18,7 +18,7 @@ export const SectionCard = forwardRef<HTMLDivElement, SectionCardProps>(
     return (
       <div
         ref={ref}
-        className={`bg-white/92 border border-slate-200/90 rounded-[24px] shadow-soft backdrop-blur-sm ${className}`}
+        className={`rounded-[24px] border border-slate-200 bg-white shadow-soft ${className}`}
       >
         <SectionHeader
           {...headerProps}

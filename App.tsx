@@ -1,60 +1,15 @@
 
 import React from 'react';
-import { MemoryRouter, Routes, Route, NavLink, useLocation, Outlet } from 'react-router-dom';
-import { AdminPage } from './pages/AdminPage';
-import { QCPage } from './pages/QCPage';
-import { FreeQAPage } from './pages/FreeQAPage';
-import { GeneratorPage } from './pages/GeneratorPage';
+import { BrowserRouter, Navigate, Routes, Route, NavLink, useLocation, Outlet } from 'react-router-dom';
+import { HomePage } from './pages/HomePage';
+import { WorklistPage } from './pages/WorklistPage';
+import { CasePage } from './pages/CasePage';
 import { Icon, type IconName } from './components/common/Icon';
-import { emitExport, bus } from './lib/events';
+import { bus } from './lib/events';
+import { exportJSON, exportMarkdown, exportWordFromHtml, printHtml } from './lib/export';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { CaseMetadataProvider, useCaseMetadata } from './lib/caseMetadata';
-
-/**
- * Manually parses the initial path from the full window.location.href.
- * This is necessary because the sandboxed environment provides an unreliable
- * `window.location.pathname`. This function finds the UUID-like basename in the
- * href and returns the path segment that follows it.
- * @returns {string} The initial path for the MemoryRouter.
- */
-const getInitialPath = (): string => {
-  const href = window.location.href;
-  
-  const match = href.match(/\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i);
-
-  if (match && match[0]) {
-    const basename = match[0];
-    const basenameIndex = href.indexOf(basename);
-    
-    if (basenameIndex !== -1) {
-      let path = href.substring(basenameIndex + basename.length);
-      
-      const queryIndex = path.indexOf('?');
-      if (queryIndex !== -1) {
-        path = path.substring(0, queryIndex);
-      }
-      const hashIndex = path.indexOf('#');
-      if (hashIndex !== -1) {
-        path = path.substring(0, hashIndex);
-      }
-
-      if (!path.startsWith('/')) {
-        path = '/' + path;
-      }
-      
-      // Default to /preop if root is accessed
-      return path === '/' ? '/preop' : path;
-    }
-  }
-
-  try {
-    const url = new URL(href);
-    const path = url.pathname || '/';
-    return path === '/' ? '/preop' : path;
-  } catch (e) {
-    return '/preop';
-  }
-};
+import { perioperativePatients } from './lib/perioperativeData';
 
 type RouteMeta = {
   navLabel: string;
@@ -63,57 +18,43 @@ type RouteMeta = {
   badge: string;
 };
 
-const ROUTE_META: Record<'preop' | 'difficultCase' | 'qc' | 'qa' | 'admin' | 'fallback', RouteMeta> = {
-  preop: {
-    navLabel: '术前评估',
-    title: '术前风险量化与讨论生成',
-    subtitle: '将关键指标录入、低中高风险判定、讨论生成与归档输出收束为一条可汇报的闭环链路。',
-    badge: '术前关口前置',
+const ROUTE_META: Record<'home' | 'worklist' | 'case' | 'fallback', RouteMeta> = {
+  home: {
+    navLabel: '首页',
+    title: '围手术期管理首页',
+    subtitle: '汇总待评估 4 级手术患者、高风险预警和术前术中术后的运行状态。',
+    badge: '系统总览',
   },
-  difficultCase: {
-    navLabel: 'MDT 共识',
-    title: 'MDT 共识与方案生成',
-    subtitle: '面向疑难病例展示多学科协同、方案比选与主持总结沉淀能力。',
-    badge: '多学科协同',
+  worklist: {
+    navLabel: '患者列表',
+    title: '4 级手术患者列表',
+    subtitle: '承接东软系统同步的待评估人员，展示患者、术式、阶段和风险等级。',
+    badge: '待评估列表',
   },
-  qc: {
-    navLabel: '质控复核',
-    title: '文书质控与风险复核',
-    subtitle: '通过结构化扫描、问题定位和整改建议，证明系统具备规范性复核能力。',
-    badge: '规范质控',
-  },
-  qa: {
-    navLabel: '病例问答',
-    title: '病例智能问答与连续追问',
-    subtitle: '围绕同一病例持续追问，展示上下文记忆、风险解释与辅助判断能力。',
-    badge: '智能问答',
-  },
-  admin: {
-    navLabel: '权限管理',
-    title: '角色与权限管理',
-    subtitle: '演示多角色权限边界与系统治理能力。',
-    badge: '治理配置',
+  case: {
+    navLabel: '业务流',
+    title: '术前 - 术中 - 术后业务流',
+    subtitle: '按单个患者展示围手术期三阶段管理链路和对应建议。',
+    badge: '业务流',
   },
   fallback: {
     navLabel: '系统总览',
-    title: '数智术安演示系统',
-    subtitle: '面向院领导、信息科和客户演示的一体化术前安全与文书平台。',
+    title: '围手术期手术风险评估系统',
+    subtitle: '面向院领导、信息科和客户演示的一体化围手术期风险管理平台。',
     badge: '系统总览',
   },
 };
 
 const getRouteMeta = (pathname: string): RouteMeta => {
-  if (pathname.startsWith('/preop')) return ROUTE_META.preop;
-  if (pathname.startsWith('/difficult-case')) return ROUTE_META.difficultCase;
-  if (pathname.startsWith('/qc')) return ROUTE_META.qc;
-  if (pathname.startsWith('/qa')) return ROUTE_META.qa;
-  if (pathname.startsWith('/admin')) return ROUTE_META.admin;
+  if (pathname.startsWith('/home')) return ROUTE_META.home;
+  if (pathname.startsWith('/worklist')) return ROUTE_META.worklist;
+  if (pathname.startsWith('/case')) return ROUTE_META.case;
   return ROUTE_META.fallback;
 };
 
 
 const App: React.FC = () => {
-  const initialPath = getInitialPath();
+  const [isLoggedIn, setIsLoggedIn] = React.useState(false);
 
   return (
     <ErrorBoundary
@@ -123,15 +64,97 @@ const App: React.FC = () => {
         console.error('Global error:', error, errorInfo);
       }}
     >
-      <MemoryRouter initialEntries={[initialPath]}>
+      {!isLoggedIn ? (
+        <LoginPage onLogin={() => setIsLoggedIn(true)} />
+      ) : (
+      <BrowserRouter>
         <AppRoutes />
-      </MemoryRouter>
+      </BrowserRouter>
+      )}
     </ErrorBoundary>
   );
 };
 
+const LoginPage: React.FC<{ onLogin: () => void }> = ({ onLogin }) => {
+  const handleSubmit = (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    onLogin();
+  };
+
+  return (
+    <div
+      className="min-h-screen bg-slate-100 px-5 py-6 text-slate-900 sm:px-8"
+      style={{ minHeight: 'var(--app-height, 100vh)' }}
+    >
+      <div className="mx-auto flex min-h-[calc(100vh-3rem)] max-w-6xl items-center justify-center">
+        <div className="grid w-full overflow-hidden rounded-lg border border-slate-200 bg-white lg:grid-cols-[1.15fr_0.85fr]">
+          <section className="bg-white px-8 py-10 sm:px-12 lg:py-16">
+            <div className="flex items-center gap-4">
+              <div className="flex h-14 w-14 items-center justify-center rounded-md border border-slate-200 bg-white">
+                <img src="/logo.png" alt="邯郸市第一医院" className="h-12 w-12 object-contain" />
+              </div>
+              <div>
+                <p className="text-sm text-slate-500">邯郸市第一医院</p>
+                <h1 className="mt-1 text-2xl font-semibold leading-tight text-slate-950 sm:text-3xl">围手术期手术风险评估系统</h1>
+              </div>
+            </div>
+            <p className="mt-8 max-w-2xl text-base leading-8 text-slate-600">
+              面向 4 级手术患者，把术前讨论、术中监测和术后干预串成一条可汇报、可追踪的风险管理链路。
+            </p>
+            <div className="mt-10 grid gap-4 sm:grid-cols-3">
+              {[
+                ['术前', '专家讨论与风险预测'],
+                ['术中', '生理电监测与报警'],
+                ['术后', '二次干预与并发症预防'],
+              ].map(([stage, text]) => (
+                <div key={stage} className="rounded-md border border-slate-200 bg-slate-50 p-4">
+                  <p className="text-lg font-semibold text-slate-950">{stage}</p>
+                  <p className="mt-2 text-sm leading-6 text-slate-600">{text}</p>
+                </div>
+              ))}
+            </div>
+            <div className="mt-10 rounded-md border border-blue-200 bg-blue-50 p-5">
+              <p className="text-sm font-semibold text-blue-700">东软系统联通</p>
+              <p className="mt-2 text-sm leading-6 text-blue-900">同步 4 级手术患者后，自动形成待评估队列和单患者围手术期业务流。</p>
+            </div>
+          </section>
+          <section className="border-t border-slate-200 bg-slate-50 px-8 py-10 sm:px-12 lg:border-l lg:border-t-0 lg:py-16">
+            <div className="mx-auto max-w-sm">
+              <p className="text-sm font-semibold text-slate-500">系统登录</p>
+              <h2 className="mt-3 text-2xl font-semibold text-slate-950">进入系统</h2>
+              <p className="mt-2 text-sm leading-6 text-slate-600">用于院内汇报和信息科试运行环境。</p>
+              <form onSubmit={handleSubmit} className="mt-8 space-y-5">
+                <label className="block">
+                  <span className="text-sm font-medium text-slate-700">账号</span>
+                  <input
+                    defaultValue="demo"
+                    className="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+                  />
+                </label>
+                <label className="block">
+                  <span className="text-sm font-medium text-slate-700">密码</span>
+                  <input
+                    type="password"
+                    defaultValue="123456"
+                    className="mt-2 h-11 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+                  />
+                </label>
+                <button
+                  type="submit"
+                  className="inline-flex h-11 w-full items-center justify-center rounded-md bg-brand-blue px-4 text-sm font-semibold text-white transition-colors hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-brand-blue/30"
+                >
+                  登录
+                </button>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};
+
 const AppRoutes: React.FC = () => {
-  const location = useLocation();
   return (
     <Routes>
       <Route
@@ -142,50 +165,43 @@ const AppRoutes: React.FC = () => {
         }
       >
         <Route
-          path="/preop"
+          path="/home"
           element={
             <ErrorBoundary level="page">
-              <GeneratorPage key={location.pathname} mode="preop" />
+              <HomePage />
             </ErrorBoundary>
           }
         />
         <Route
-          path="/difficult-case"
+          path="/worklist"
           element={
             <ErrorBoundary level="page">
-              <GeneratorPage key={location.pathname} mode="difficult_case" />
+              <WorklistPage />
             </ErrorBoundary>
           }
         />
         <Route
-          path="/qc"
+          path="/case/:patientId"
           element={
             <ErrorBoundary level="page">
-              <QCPage />
+              <CasePage />
             </ErrorBoundary>
           }
         />
-        <Route
-          path="/qa"
-          element={
-            <ErrorBoundary level="page">
-              <FreeQAPage />
-            </ErrorBoundary>
-          }
-        />
-        <Route
-          path="/admin"
-          element={
-            <ErrorBoundary level="page">
-              <AdminPage />
-            </ErrorBoundary>
-          }
-        />
+        <Route path="/case" element={<Navigate to={`/case/${perioperativePatients[0].id}`} replace />} />
         <Route
           path="/"
           element={
             <ErrorBoundary level="page">
-              <GeneratorPage key="default-preop" mode="preop" />
+              <HomePage />
+            </ErrorBoundary>
+          }
+        />
+        <Route
+          path="*"
+          element={
+            <ErrorBoundary level="page">
+              <HomePage />
             </ErrorBoundary>
           }
         />
@@ -237,6 +253,7 @@ interface SidebarProps {
   collapsed: boolean;
   isDesktop: boolean;
   isMobileOpen: boolean;
+  lastPatientId: string;
   onCloseMobile: () => void;
   onToggleCollapse: () => void;
 }
@@ -249,9 +266,11 @@ interface HeaderProps {
 }
 
 const MainLayout: React.FC = () => {
+  const location = useLocation();
   const isDesktop = useIsDesktop();
   const [isSidebarCollapsed, setIsSidebarCollapsed] = React.useState(false);
   const [isMobileSidebarOpen, setIsMobileSidebarOpen] = React.useState(false);
+  const [lastPatientId, setLastPatientId] = React.useState(perioperativePatients[0].id);
   const [scrollNode, setScrollNode] = React.useState<HTMLDivElement | null>(null);
   const [showScrollButtons, setShowScrollButtons] = React.useState(false);
   const [highlightLatest, setHighlightLatest] = React.useState(false);
@@ -290,6 +309,13 @@ const MainLayout: React.FC = () => {
       window.removeEventListener('orientationchange', updateAppHeight);
     };
   }, []);
+
+  React.useEffect(() => {
+    const currentPatientId = location.pathname.match(/^\/case\/([^/]+)/)?.[1];
+    if (perioperativePatients.some((patient) => patient.id === currentPatientId)) {
+      setLastPatientId(currentPatientId);
+    }
+  }, [location.pathname]);
 
   React.useEffect(() => {
     if (isDesktop) {
@@ -350,12 +376,12 @@ const MainLayout: React.FC = () => {
 
   return (
     <div
-      className="relative flex min-h-screen lg:h-screen gradient-bg-subtle font-sans overflow-x-hidden lg:overflow-hidden"
+      className="relative flex min-h-screen bg-slate-100 font-sans overflow-x-hidden lg:h-screen lg:overflow-hidden"
       style={{ minHeight: 'var(--app-height, 100vh)' }}
     >
       {!isDesktop && isMobileSidebarOpen && (
         <div
-          className="fixed inset-0 z-30 backdrop-blur-sm bg-black/40 lg:hidden transition-smooth"
+          className="fixed inset-0 z-30 bg-slate-950/35 lg:hidden transition-smooth"
           onClick={closeMobileSidebar}
           aria-hidden="true"
         />
@@ -364,6 +390,7 @@ const MainLayout: React.FC = () => {
         collapsed={isSidebarCollapsed}
         isDesktop={isDesktop}
         isMobileOpen={isMobileSidebarOpen}
+        lastPatientId={lastPatientId}
         onCloseMobile={closeMobileSidebar}
         onToggleCollapse={() => setIsSidebarCollapsed((previous) => !previous)}
       />
@@ -396,48 +423,48 @@ const Sidebar: React.FC<SidebarProps> = ({
   collapsed,
   isDesktop,
   isMobileOpen,
+  lastPatientId,
   onCloseMobile,
   onToggleCollapse,
 }) => {
   const location = useLocation();
   const activeMeta = getRouteMeta(location.pathname);
+  const casePath = `/case/${lastPatientId}`;
   const navItems: Array<{ to: string; icon: IconName; label: string }> = [
-    { to: '/preop', icon: 'fileSignature', label: ROUTE_META.preop.navLabel },
-    { to: '/difficult-case', icon: 'users', label: ROUTE_META.difficultCase.navLabel },
-    { to: '/qc', icon: 'shieldCheck', label: ROUTE_META.qc.navLabel },
-    { to: '/qa', icon: 'helpCircle', label: ROUTE_META.qa.navLabel },
-    // { to: '/admin', icon: 'users', label: '权限管理' }, // Admin page exists but is hidden from nav for now
+    { to: '/home', icon: 'hospital', label: ROUTE_META.home.navLabel },
+    { to: '/worklist', icon: 'clipboardList', label: ROUTE_META.worklist.navLabel },
+    { to: casePath, icon: 'shieldCheck', label: ROUTE_META.case.navLabel },
   ];
   
 
   return (
     <aside
-      className={`glass-dark text-white flex flex-col flex-shrink-0 transition-smooth duration-300 w-64
+      className={`bg-slate-950 text-white flex flex-col flex-shrink-0 transition-smooth duration-300 w-64
         ${collapsed ? 'lg:w-20' : 'lg:w-64'}
-        fixed inset-y-0 left-0 z-40 transform shadow-strong
+        fixed inset-y-0 left-0 z-40 transform
         ${isMobileOpen ? 'translate-x-0' : '-translate-x-full'}
         lg:relative lg:translate-x-0`}
       aria-hidden={!isDesktop && !isMobileOpen}
       role="navigation"
     >
       <div
-        className={`h-20 flex items-center border-b border-white/10 px-4 ${collapsed ? 'lg:px-3 lg:justify-center' : ''}`}
+        className={`h-20 flex items-center border-b border-slate-800 px-4 ${collapsed ? 'lg:px-3 lg:justify-center' : ''}`}
       >
         <div className="flex items-center flex-1 min-w-0">
           <div
-            className={`h-10 w-10 rounded-2xl bg-white/95 flex items-center justify-center ${collapsed ? '' : 'mr-2'} flex-shrink-0`}
+            className={`h-10 w-10 rounded-2xl bg-white flex items-center justify-center ${collapsed ? '' : 'mr-2'} flex-shrink-0`}
           >
             <img src="/logo.png" alt="" className="h-9 w-9 object-contain" />
           </div>
           <div className={`ml-2 ${collapsed ? 'lg:hidden' : ''}`}>
             <h1 className="text-base font-semibold leading-tight text-white">邯郸市第一医院</h1>
-            <p className="text-xs text-slate-300">数智术安演示系统</p>
+            <p className="text-xs text-slate-300">围手术期手术风险评估</p>
           </div>
         </div>
         <button
           type="button"
           onClick={onCloseMobile}
-          className="ml-2 inline-flex items-center justify-center rounded-md p-2 text-gray-400 hover:text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-white lg:hidden"
+          className="ml-2 inline-flex h-11 w-11 items-center justify-center rounded-md text-gray-400 hover:text-white hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-white lg:hidden"
           aria-label="关闭导航"
         >
           <Icon name="x" className="h-5 w-5" />
@@ -445,7 +472,7 @@ const Sidebar: React.FC<SidebarProps> = ({
       </div>
       <nav className="flex-1 px-2 py-4 space-y-2 overflow-y-auto" aria-label="主导航">
         <div className={`px-4 pb-2 text-[11px] font-semibold tracking-[0.26em] text-slate-400 uppercase ${collapsed ? 'lg:hidden' : ''}`}>
-          核心演示模块
+          核心模块
         </div>
         {navItems.map((item) => (
           <NavLink
@@ -460,10 +487,10 @@ const Sidebar: React.FC<SidebarProps> = ({
             className={({ isActive }) =>
               `group flex items-center rounded-md transition-colors px-4 ${
                 collapsed ? 'lg:px-3 lg:justify-center' : ''
-              } py-2.5 text-sm font-medium ${
+              } min-h-11 py-2.5 text-sm font-medium ${
                 isActive
-                  ? 'border border-blue-300/20 bg-blue-400/14 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.04)]'
-                  : 'text-slate-300 hover:bg-white/8 hover:text-white'
+                  ? 'border border-slate-700 bg-slate-800 text-white'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
               }`
             }
           >
@@ -476,24 +503,23 @@ const Sidebar: React.FC<SidebarProps> = ({
         ))}
       </nav>
       <div className="p-4 border-t border-gray-700 mt-auto space-y-3">
-        <div className={`rounded-2xl border border-white/10 bg-white/5 p-3 ${collapsed ? 'lg:hidden' : ''}`}>
-          <p className="text-[10px] font-semibold tracking-[0.26em] text-slate-400 uppercase">演示焦点</p>
+        <div className={`rounded-md border border-slate-800 bg-slate-900 p-3 ${collapsed ? 'lg:hidden' : ''}`}>
+          <p className="text-[10px] font-semibold tracking-[0.26em] text-slate-400 uppercase">当前模块</p>
           <p className="mt-2 text-sm font-semibold text-white">{activeMeta.badge}</p>
           <p className="mt-1 text-xs leading-5 text-slate-300">{activeMeta.subtitle}</p>
-          <p className="mt-2 text-[11px] text-slate-400">适用对象：医院领导 / 信息科 / 客户汇报</p>
         </div>
         <div className={`flex items-center ${collapsed ? 'lg:justify-center' : ''}`}>
-          <div className="h-10 w-10 rounded-full bg-brand-green/20 border border-brand-green/20 text-brand-green flex items-center justify-center font-bold">演</div>
+          <div className="h-10 w-10 rounded-full border border-slate-700 bg-slate-800 text-blue-200 flex items-center justify-center font-bold">围</div>
           <div className={`ml-3 text-left ${collapsed ? 'lg:hidden' : ''}`}>
-            <p className="text-sm font-semibold text-white">演示账号</p>
-            <p className="text-xs text-gray-300">围术期数智安全平台</p>
+            <p className="text-sm font-semibold text-white">围术期管理</p>
+            <p className="text-xs text-gray-300">风险评估与干预</p>
           </div>
         </div>
         {isDesktop && (
           <button
             type="button"
             onClick={onToggleCollapse}
-            className="hidden lg:flex items-center justify-center w-full rounded-xl border border-white/10 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-white/6 hover:text-white"
+            className="hidden min-h-11 w-full items-center justify-center rounded-xl border border-slate-800 px-3 py-2 text-xs font-medium text-gray-300 transition-colors hover:bg-slate-800 hover:text-white lg:flex"
             aria-label={collapsed ? '展开导航栏' : '收起导航栏'}
           >
             <Icon name={collapsed ? 'chevronRight' : 'chevronLeft'} className="h-4 w-4" />
@@ -514,8 +540,14 @@ const Header: React.FC<HeaderProps> = ({
   const location = useLocation();
   const exportMenuRef = React.useRef<HTMLDivElement | null>(null);
   const [isExportMenuOpen, setIsExportMenuOpen] = React.useState(false);
+  const [exportMessage, setExportMessage] = React.useState('');
   const { caseNumber } = useCaseMetadata();
   const meta = getRouteMeta(location.pathname);
+  const displayCaseNumber = location.pathname.startsWith('/case') ? caseNumber.trim() : '';
+  const currentPatient = React.useMemo(() => {
+    const patientId = location.pathname.match(/^\/case\/([^/]+)/)?.[1];
+    return perioperativePatients.find((patient) => patient.id === patientId);
+  }, [location.pathname]);
 
   const currentDate = new Date().toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric', weekday: 'long' });
 
@@ -560,14 +592,77 @@ const Header: React.FC<HeaderProps> = ({
     }
   };
 
+  React.useEffect(() => {
+    if (!exportMessage) {
+      return;
+    }
+
+    const timer = window.setTimeout(() => {
+      setExportMessage('');
+    }, 3200);
+
+    return () => window.clearTimeout(timer);
+  }, [exportMessage]);
+
+  const handleExport = (format: 'markdown' | 'word' | 'pdf' | 'json') => {
+    const main = document.querySelector('main');
+    const title = meta.title;
+    const exportedAt = new Date().toISOString();
+    const filenameBase = (currentPatient ? `${currentPatient.name}-${meta.navLabel}` : meta.navLabel).replace(/[\\/:*?"<>|]/g, '') || '围手术期管理';
+    const text = main?.innerText?.trim() || `${title}\n${meta.subtitle}`;
+    const html = main?.innerHTML || `<h1>${title}</h1><p>${meta.subtitle}</p>`;
+    const notifyExport = (filename: string) => {
+      setExportMessage(`已导出当前${currentPatient ? '患者' : '页面'}资料：${filename}`);
+    };
+
+    if (format === 'markdown') {
+      const filename = `${filenameBase}.md`;
+      exportMarkdown(`# ${title}\n\n${meta.subtitle}\n\n${text}\n`, filename);
+      notifyExport(filename);
+      return;
+    }
+
+    if (format === 'word') {
+      const filename = `${filenameBase}.docx`;
+      exportWordFromHtml(`<article class="prose"><h1>${title}</h1><p>${meta.subtitle}</p>${html}</article>`, filename);
+      notifyExport(filename);
+      return;
+    }
+
+    if (format === 'pdf') {
+      printHtml(`<article class="prose"><h1>${title}</h1><p>${meta.subtitle}</p>${html}</article>`, title);
+      setExportMessage('已打开打印/PDF 预览，请在浏览器中保存或打印。');
+      return;
+    }
+
+    const filename = `${filenameBase}.json`;
+    const patientFlowSnapshot = currentPatient
+      ? JSON.parse(window.sessionStorage.getItem(`perioperative-case-flow:${currentPatient.id}`) || 'null')
+      : null;
+    exportJSON(
+      {
+        route: location.pathname,
+        title,
+        subtitle: meta.subtitle,
+        exportedAt,
+        patient: currentPatient || null,
+        patientFlow: patientFlowSnapshot,
+        patients: currentPatient ? undefined : perioperativePatients,
+        content: text,
+      },
+      filename,
+    );
+    notifyExport(filename);
+  };
+
   return (
-    <header className="glass border-b border-gray-200 flex-shrink-0 z-10 shadow-soft">
+    <header className="flex-shrink-0 border-b border-gray-200 bg-white z-10 shadow-soft">
       <div className="flex flex-col gap-4 px-4 py-4 sm:px-6 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex items-start gap-3 min-w-0">
           <button
             type="button"
             onClick={onToggleSidebar}
-            className="mt-1 inline-flex items-center justify-center rounded-full border border-slate-200 bg-white/85 p-2 text-gray-600 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            className="mt-1 inline-flex h-11 w-11 items-center justify-center rounded-full border border-slate-200 bg-white text-gray-600 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
             aria-label={toggleLabel}
             aria-expanded={isDesktop ? !isSidebarCollapsed : isMobileSidebarOpen}
           >
@@ -578,8 +673,12 @@ const Header: React.FC<HeaderProps> = ({
               <span className="inline-flex items-center rounded-full border border-blue-100 bg-blue-50 px-3 py-1 font-semibold text-brand-blue">
                 {meta.badge}
               </span>
-              <span>病例号：{caseNumber?.trim() || '—'}</span>
-              <span className="hidden sm:inline" aria-hidden="true">|</span>
+              {displayCaseNumber && (
+                <>
+                  <span>病例号：{displayCaseNumber}</span>
+                  <span className="hidden sm:inline" aria-hidden="true">|</span>
+                </>
+              )}
               <span className="truncate">{currentDate}</span>
             </div>
             <h1 className="mt-2 text-xl font-semibold text-gray-800 sm:text-2xl">{meta.title}</h1>
@@ -593,26 +692,30 @@ const Header: React.FC<HeaderProps> = ({
             onKeyDown={handleExportMenuKeyDown}
           >
             <button
+              id="global-export-trigger"
               title="导出"
               onClick={handleExportMenuToggle}
-              aria-haspopup="menu"
+              aria-controls="global-export-panel"
               aria-expanded={isExportMenuOpen}
+              aria-haspopup="menu"
               type="button"
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40 transition-smooth"
+              className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-blue/40 transition-smooth"
             >
               <Icon name="download" className="h-5 w-5" />
-              <span>导出演示材料</span>
+              <span>导出资料</span>
             </button>
             <div
-              className={`absolute right-0 mt-2 min-w-[160px] overflow-hidden rounded-2xl glass border-gray-200 shadow-strong transition-smooth ${
-                isExportMenuOpen ? 'block slide-in-bottom' : 'hidden'
-              }`}
+              id="global-export-panel"
               role="menu"
+              aria-labelledby="global-export-trigger"
+              className={`mt-2 w-48 rounded-lg border border-slate-200 bg-white p-1 shadow-strong transition-smooth ${
+                isExportMenuOpen ? 'block' : 'hidden'
+              }`}
             >
               <button
-                onClick={() => emitExport('export:markdown')}
-                className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
+                onClick={() => handleExport('markdown')}
                 role="menuitem"
+                className="block min-h-11 w-full rounded-md px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
                 onFocus={() => setIsExportMenuOpen(true)}
                 onClickCapture={handleExportMenuClose}
                 type="button"
@@ -620,9 +723,9 @@ const Header: React.FC<HeaderProps> = ({
                 导出 Markdown
               </button>
               <button
-                onClick={() => emitExport('export:word')}
-                className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
+                onClick={() => handleExport('word')}
                 role="menuitem"
+                className="block min-h-11 w-full rounded-md px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
                 onFocus={() => setIsExportMenuOpen(true)}
                 onClickCapture={handleExportMenuClose}
                 type="button"
@@ -630,19 +733,19 @@ const Header: React.FC<HeaderProps> = ({
                 导出 Word
               </button>
               <button
-                onClick={() => emitExport('export:pdf')}
-                className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
+                onClick={() => handleExport('pdf')}
                 role="menuitem"
+                className="block min-h-11 w-full rounded-md px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
                 onFocus={() => setIsExportMenuOpen(true)}
                 onClickCapture={handleExportMenuClose}
                 type="button"
               >
-                导出/打印 PDF
+                打印/PDF
               </button>
               <button
-                onClick={() => emitExport('export:json')}
-                className="block w-full px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
+                onClick={() => handleExport('json')}
                 role="menuitem"
+                className="block min-h-11 w-full rounded-md px-4 py-2 text-left text-sm text-gray-700 hover:bg-blue-50 transition-smooth"
                 onFocus={() => setIsExportMenuOpen(true)}
                 onClickCapture={handleExportMenuClose}
                 type="button"
@@ -653,15 +756,20 @@ const Header: React.FC<HeaderProps> = ({
           </div>
           <button
             title="打印"
-            onClick={() => emitExport('export:pdf')}
+            onClick={() => handleExport('pdf')}
             type="button"
-            className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white/90 px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-white focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-gray-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-brand-blue/40"
           >
             <Icon name="printer" className="h-5 w-5" />
             <span>打印预览</span>
           </button>
         </div>
       </div>
+      {exportMessage && (
+        <div key={exportMessage} className="status-line border-t border-blue-100 bg-blue-50 px-4 py-2 text-sm font-semibold text-blue-800 sm:px-6" role="status">
+          {exportMessage}
+        </div>
+      )}
     </header>
   );
 };
@@ -688,7 +796,7 @@ const FloatingScrollButtons: React.FC<FloatingScrollButtonsProps> = ({
       <button
         type="button"
         onClick={onScrollTop}
-        className="flex items-center gap-2 rounded-full border glass px-4 py-2 text-xs font-semibold text-gray-600 shadow-medium hover:shadow-strong transition-smooth card-hover"
+        className="flex min-h-11 items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-gray-600 shadow-medium hover:shadow-strong transition-smooth card-hover"
       >
         <Icon name="chevronDown" className="h-4 w-4 -rotate-90" />
         返回顶部
@@ -696,12 +804,12 @@ const FloatingScrollButtons: React.FC<FloatingScrollButtonsProps> = ({
       <button
         type="button"
         onClick={onScrollLatest}
-        className={`flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-medium transition-smooth card-hover ${
-          highlightLatest ? 'bg-brand-blue shadow-glow-blue' : 'bg-brand-blue/90 hover:bg-brand-blue shadow-glow-blue'
+        className={`flex min-h-11 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-white shadow-medium transition-smooth card-hover ${
+          highlightLatest ? 'bg-brand-blue' : 'bg-brand-blue hover:bg-blue-700'
         }`}
       >
         <Icon name="chevronDown" className="h-4 w-4" />
-        查看最新
+        查看底部
         {highlightLatest && <span className="ml-1 h-2 w-2 rounded-full bg-white animate-ping" />}
       </button>
     </div>

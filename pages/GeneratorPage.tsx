@@ -23,6 +23,20 @@ import { useCaseMetadata } from '../lib/caseMetadata';
 import { RiskSummaryCard } from '../components/common/RiskSummaryCard';
 import { assessRiskLevel, RiskAssessment } from '../lib/riskAssessment';
 
+const escapeHtml = (value: string): string =>
+    value
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
+const renderSafeMarkdown = (value: string): string => {
+    const renderer = new marked.Renderer();
+    renderer.html = ({ text }) => escapeHtml(text);
+    return marked.parse(value || '', { renderer }) as string;
+};
+
 
 // --- Type Definitions ---
 type TemplateType = 'preop' | 'difficult_case';
@@ -44,9 +58,9 @@ const PAGE_CONFIG: Record<TemplateType, {
     outputLabel: string;
 }> = {
     preop: {
-        kicker: '术前关口前置',
-        title: '术前风险量化与讨论生成',
-        description: '围绕拟行手术病例录入关键病历指标，系统自动完成低 / 中 / 高风险判定，并同步输出讨论纪要与归档文书。',
+        kicker: '围术期管理',
+        title: '围手术期手术风险评估',
+        description: '围绕 4 级手术患者录入关键病历指标，系统自动完成风险判定，并同步输出讨论纪要与归档文书。',
         proofPoints: [
             '关键指标录入后，系统即时量化风险等级并给出触发依据。',
             '风险关注点、围术期干预和主持总结会被沉淀成汇报摘要。',
@@ -74,7 +88,7 @@ const PAGE_CONFIG: Record<TemplateType, {
 const MODE_CHEATSHEET: Record<TemplateType, { badge: string; summary: string; bullets: string[] }> = {
     preop: {
         badge: '本页证明能力',
-        summary: '围绕术前病例，把“关键指标录入→低中高风险量化→讨论生成→归档输出”压缩为一条可展示的闭环。',
+        summary: '围绕 4 级手术患者，把“关键指标录入→风险量化→讨论生成→归档输出”压缩为一条可展示的闭环。',
         bullets: [
             '演示输入：病历摘要、检查检验结果、拟行术式与讨论阵容。',
             '演示重点：系统自动输出低 / 中 / 高风险等级与重点干预因素。',
@@ -267,13 +281,13 @@ export const GeneratorPage: React.FC<PageProps> = ({ mode }) => {
         const onWord = () => {
             const md = finalRecord || draftRecord || editedDiscussion;
             if (!md) return;
-            const html = marked.parse(md) as string;
-            exportWordFromHtml(`<div class="prose">${html}</div>`, `${mode}-record.doc`);
+            const html = renderSafeMarkdown(md);
+            exportWordFromHtml(`<div class="prose">${html}</div>`, `${mode}-record.docx`);
         };
         const onPDF = () => {
             const md = finalRecord || draftRecord || editedDiscussion;
             if (!md) return;
-            const html = marked.parse(md) as string;
+            const html = renderSafeMarkdown(md);
             printHtml(`<div class="prose">${html}</div>`);
         };
         bus.addEventListener('export:markdown', onMarkdown as EventListener);
@@ -1085,7 +1099,7 @@ const ScanningView: React.FC<{ message: string }> = ({ message }) => (
 
 const MarkdownEditor: React.FC<{ value: string; onChange: (value: string) => void; disabled?: boolean }> = ({ value, onChange, disabled = false }) => {
     const [viewMode, setViewMode] = useState<'edit' | 'preview'>('edit');
-    const renderedHtml = useMemo(() => ({ __html: marked.parse(value) as string }), [value]);
+    const renderedHtml = useMemo(() => ({ __html: renderSafeMarkdown(value) }), [value]);
 
     return (
         <div className="border border-gray-300 rounded-md h-full flex flex-col bg-white">
@@ -1122,7 +1136,7 @@ const MarkdownEditor: React.FC<{ value: string; onChange: (value: string) => voi
 }
 
 const DiscussionMessageBubble = React.forwardRef<HTMLDivElement, { message: DiscussionMessage }>(({ message }, ref) => {
-    const renderedHtml = useMemo(() => ({ __html: marked.parse(message.content) as string }), [message.content]);
+    const renderedHtml = useMemo(() => ({ __html: renderSafeMarkdown(message.content) }), [message.content]);
     const isHost = message.align === 'right';
     
     return (
@@ -1631,8 +1645,8 @@ const EvidencePanel: React.FC<{ inputs: Partial<PreopInputs & DifficultCaseInput
 
 const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; mode: TemplateType }> = ({ record, manualRecord, mode }) => {
     const [tab, setTab] = useState<'ai' | 'manual'>('ai');
-    const aiHtml = useMemo(() => marked.parse(record || '') as string, [record]);
-    const manualHtml = useMemo(() => marked.parse(manualRecord || '') as string, [manualRecord]);
+    const aiHtml = useMemo(() => renderSafeMarkdown(record || ''), [record]);
+    const manualHtml = useMemo(() => renderSafeMarkdown(manualRecord || ''), [manualRecord]);
     const aiRendered = useMemo(() => ({ __html: aiHtml }), [aiHtml]);
     const manualRendered = useMemo(() => ({ __html: manualHtml }), [manualHtml]);
     const current = tab === 'ai' ? record : manualRecord;
@@ -1650,7 +1664,7 @@ const RecordTemplatePreview: React.FC<{ record: string; manualRecord?: string; m
         const wrapped = `<div class="prose max-w-none">${html}</div>`;
         const suffix = tab === 'ai' ? 'AI' : 'Manual';
         if (format === 'word') {
-            exportWordFromHtml(wrapped, `${mode}-record-${suffix}.doc`);
+            exportWordFromHtml(wrapped, `${mode}-record-${suffix}.docx`);
         } else {
             printHtml(wrapped);
         }
@@ -1801,7 +1815,7 @@ const ScrollControls: React.FC<{ containerRef: React.RefObject<HTMLDivElement>; 
     return (
         <div className="absolute bottom-4 right-4 flex flex-col gap-2">
             <button onClick={() => scroll('top')} className="px-3 py-1.5 rounded-full bg-white shadow border text-xs text-gray-600 hover:bg-white">返回顶部</button>
-            <button onClick={() => scroll('bottom')} className="px-3 py-1.5 rounded-full bg-brand-blue text-white text-xs shadow-glow-blue hover:bg-blue-600">查看最新</button>
+            <button onClick={() => scroll('bottom')} className="px-3 py-1.5 rounded-full bg-brand-blue text-white text-xs shadow-glow-blue hover:bg-blue-600">查看底部</button>
         </div>
     );
 };

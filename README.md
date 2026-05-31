@@ -12,9 +12,9 @@ View your app in AI Studio: https://ai.studio/apps/drive/1i5TODUIg-nzz8xsfCQ3gx9
 
 **Prerequisites:**  Node.js
 
-> Netlify 部署环境固定在 Node.js 20.17.1 与 npm 10.8.2（参见 `netlify.toml` 与 `package.json` 的 `engines` 字段）。若本地 Node 版本较低，建议通过 `nvm use 20.17.1` 或手动升级，以避免与线上构建环境不一致导致的自动部署失败。
+> Netlify 部署环境统一到 Node.js 26 与 npm 11.12.1（参见 `netlify.toml` 与 `package.json` 的 `engines` 字段）。Node 26 当前仍是 Current 线，适合本演示版先统一到最新运行时；若后续要做生产长期维护，再按 Node 官方 LTS 节奏切换到对应 LTS。
 
-> 仓库根目录提供了 [`.nvmrc`](.nvmrc)，执行 `nvm install && nvm use` 可快速切换到与线上一致的运行时版本，确保 CI/CD 与本地调试保持一致。
+> 仓库根目录提供了 [`.nvmrc`](.nvmrc)，执行 `nvm install && nvm use` 可快速切换到 Node 26，确保 CI/CD 与本地调试保持一致。
 
 
 1. Install dependencies:

@@ -177,47 +177,20 @@
     <div id="root"></div>
     <script type="module" src="/index.tsx"></script>
 
-    <!-- Service Worker Registration -->
     <script>
       if ('serviceWorker' in navigator) {
         window.addEventListener('load', () => {
-          navigator.serviceWorker
-            .register('/sw.js')
-            .then((registration) => {
-              console.log('ServiceWorker registered:', registration.scope);
-
-              // Check for updates periodically
-              setInterval(() => {
-                registration.update();
-              }, 60000); // Check every minute
-
-              // Listen for new service worker
-              registration.addEventListener('updatefound', () => {
-                const newWorker = registration.installing;
-                if (newWorker) {
-                  newWorker.addEventListener('statechange', () => {
-                    if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                      // New service worker available
-                      console.log('New service worker available');
-                      // Could show a notification to user here
-                      if (confirm('发现新版本，是否立即更新？')) {
-                        newWorker.postMessage({ type: 'SKIP_WAITING' });
-                        window.location.reload();
-                      }
-                    }
-                  });
-                }
-              });
-            })
-            .catch((error) => {
-              console.error('ServiceWorker registration failed:', error);
+          const isLocalDev = ['localhost', '127.0.0.1', '::1'].includes(window.location.hostname);
+          if (isLocalDev) {
+            navigator.serviceWorker.getRegistrations().then((registrations) => {
+              registrations.forEach((registration) => registration.unregister());
             });
-        });
+            return;
+          }
 
-        // Listen for controller change (new service worker activated)
-        navigator.serviceWorker.addEventListener('controllerchange', () => {
-          console.log('Service worker controller changed, reloading page');
-          window.location.reload();
+          navigator.serviceWorker.register('/sw.js').catch((error) => {
+            console.error('ServiceWorker registration failed:', error);
+          });
         });
       }
 
