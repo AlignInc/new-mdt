@@ -1,6 +1,6 @@
 import React from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { perioperativePatients } from '../lib/perioperativeData';
+import { perioperativePatients, type PerioperativeAlert } from '../lib/perioperativeData';
 import { useCaseMetadata } from '../lib/caseMetadata';
 import { exportJSON } from '../lib/export';
 
@@ -64,6 +64,8 @@ export const CasePage: React.FC = () => {
   const [completedActions, setCompletedActions] = React.useState<CompletedActions>(createEmptyCompletedActions);
   const [latestMessage, setLatestMessage] = React.useState('请选择阶段或点击业务按钮，系统会在这里记录处理结果。');
   const [actionLog, setActionLog] = React.useState<string[]>([]);
+  const [showReasoning, setShowReasoning] = React.useState(true);
+  const [showDiscussionRecord, setShowDiscussionRecord] = React.useState(false);
 
   React.useEffect(() => {
     if (!patient) {
@@ -135,6 +137,7 @@ export const CasePage: React.FC = () => {
   const handleStageSelect = (stage: (typeof stageCards)[number]) => {
     const message = `正在查看${patient.name}的${stage.label}节点：${stage.hint}。`;
     setActiveStage(stage.key);
+    setShowDiscussionRecord(false);
     setLatestMessage(message);
     saveFlowSnapshot(completedActions, message, actionLog);
   };
@@ -181,6 +184,193 @@ export const CasePage: React.FC = () => {
     setLatestMessage(message);
     setActionLog(nextActionLog);
     saveFlowSnapshot(completedActions, message, nextActionLog);
+  };
+
+  const renderAlertCard = (alert: PerioperativeAlert) => (
+    <div
+      key={alert.id}
+      className={`rounded-md border px-4 py-3 ${
+        alert.type === 'critical'
+          ? 'border-red-200 bg-red-50 text-red-900'
+          : 'border-amber-200 bg-amber-50 text-amber-900'
+      }`}
+    >
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <p className="text-sm font-semibold">{alert.title}</p>
+          <p className="mt-1 text-sm leading-6">{alert.message}</p>
+        </div>
+        <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold">风险评分 {alert.riskScore}</span>
+      </div>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {alert.factors.map((factor) => (
+          <span key={factor} className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold">
+            {factor}
+          </span>
+        ))}
+      </div>
+      <p className="mt-3 border-t border-current/10 pt-3 text-sm font-semibold">AI处置建议：{alert.recommendation}</p>
+    </div>
+  );
+
+  const renderStageResult = () => {
+    if (activeStage === 'preoperative') {
+      const assessment = patient.preoperativeAssessment;
+      return (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-500">术前评估生成结果</p>
+              <h4 className="mt-2 text-xl font-semibold text-slate-950">{assessment.level} · {assessment.score} 分</h4>
+              <p className="mt-2 text-sm text-slate-500">生成时间：{assessment.generatedAt}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" onClick={() => setShowReasoning((value) => !value)} className="action-secondary inline-flex min-h-10 items-center justify-center rounded-md border px-3 py-2 text-sm font-semibold">
+                {showReasoning ? '收起推理' : '查看推理'}
+              </button>
+              <button type="button" onClick={() => setShowDiscussionRecord((value) => !value)} className="action-primary inline-flex min-h-10 items-center justify-center rounded-md px-3 py-2 text-sm font-semibold">
+                {showDiscussionRecord ? '收起记录' : '术前讨论记录'}
+              </button>
+            </div>
+          </div>
+          <div className="mt-5 grid gap-4 lg:grid-cols-[0.9fr_1.1fr]">
+            <div>
+              <p className="text-sm font-semibold text-slate-950">高危因素</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {assessment.factors.map((factor) => (
+                  <span key={factor} className="risk-chip-high rounded-full px-3 py-1 text-xs font-semibold">{factor}</span>
+                ))}
+              </div>
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-slate-950">处置建议</p>
+              <div className="mt-3 grid gap-2">
+                {assessment.recommendations.map((item, index) => (
+                  <div key={item} className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
+                    <span className="mr-2 text-xs font-semibold text-slate-400">{index + 1}</span>{item}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+          {showReasoning && (
+            <div className="mt-5 border-t border-slate-200 pt-5">
+              <p className="text-sm font-semibold text-slate-950">推理过程</p>
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                {assessment.reasoningSteps.map((step, index) => (
+                  <div key={step.title} className="rounded-md border border-blue-100 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
+                    <p className="font-semibold text-blue-800">{index + 1}. {step.title}</p>
+                    <p className="mt-1">{step.detail}</p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {showDiscussionRecord && (
+            <div className="mt-5 rounded-md border border-slate-200 bg-white px-4 py-4">
+              <p className="text-sm font-semibold text-slate-950">术前讨论记录</p>
+              <p className="mt-3 whitespace-pre-wrap text-sm leading-7 text-slate-700">{assessment.discussionRecord}</p>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    if (activeStage === 'intraoperative') {
+      const monitoring = patient.intraoperativeMonitoring;
+      return (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-sm font-semibold text-slate-500">术中监测生成结果</p>
+              <h4 className="mt-2 text-xl font-semibold text-slate-950">实时监测与报警记录</h4>
+              <p className="mt-2 text-sm leading-6 text-slate-600">{monitoring.summary}</p>
+            </div>
+            <span className="state-chip-info rounded-md border px-3 py-2 text-xs font-semibold">监测 {monitoring.vitals.length} 次 / 报警 {monitoring.alerts.length} 条</span>
+          </div>
+          <div className="mt-5 overflow-hidden rounded-md border border-slate-200 bg-white">
+            <div className="grid grid-cols-7 gap-2 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500">
+              <span>时间</span>
+              <span>血压</span>
+              <span>心率</span>
+              <span>SpO2</span>
+              <span>出血量</span>
+              <span>尿量</span>
+              <span>评分</span>
+            </div>
+            {monitoring.vitals.map((vital) => (
+              <div key={vital.time} className="grid grid-cols-7 gap-2 border-t border-slate-100 px-3 py-2 text-sm text-slate-700">
+                <span>{vital.time}</span>
+                <span>{vital.bloodPressure}</span>
+                <span>{vital.heartRate}</span>
+                <span>{vital.spo2}%</span>
+                <span>{vital.bleeding}</span>
+                <span>{vital.urine}</span>
+                <span className={vital.riskScore >= 80 ? 'risk-text-high font-semibold' : vital.riskScore >= 65 ? 'risk-text-warning font-semibold' : 'text-slate-600'}>{vital.riskScore}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-5 space-y-3">
+            {monitoring.alerts.length ? monitoring.alerts.map(renderAlertCard) : (
+              <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">当前无未关闭术中报警。</div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    const assessment = patient.postoperativeAssessment;
+    return (
+      <div className="rounded-lg border border-slate-200 bg-slate-50 p-5">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold text-slate-500">术后干预生成结果</p>
+            <h4 className="mt-2 text-xl font-semibold text-slate-950">{assessment.level} · {assessment.score} 分</h4>
+            <p className="mt-2 text-sm text-slate-500">生成时间：{assessment.generatedAt}</p>
+          </div>
+          <span className="state-chip-info rounded-md border px-3 py-2 text-xs font-semibold">并发症 {assessment.complications.length} 项 / 提醒 {assessment.alerts.length} 条</span>
+        </div>
+        <div className="mt-5 grid gap-4 lg:grid-cols-2">
+          <div>
+            <p className="text-sm font-semibold text-slate-950">并发症风险</p>
+            <div className="mt-3 space-y-2">
+              {assessment.complications.map((item) => (
+                <div key={item.name} className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
+                  <p className="font-semibold text-slate-950">{item.name} · {item.probability}</p>
+                  <p className="mt-1">{item.basis}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div>
+            <p className="text-sm font-semibold text-slate-950">检验与恢复指标</p>
+            <div className="mt-3 space-y-2">
+              {assessment.labs.map((lab) => (
+                <div key={lab.item} className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
+                  <p className="font-semibold text-slate-950">{lab.item}：{lab.value} <span className="text-slate-500">({lab.status})</span></p>
+                  <p className="mt-1">{lab.recommendation}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="mt-5">
+          <p className="text-sm font-semibold text-slate-950">二次干预建议</p>
+          <div className="mt-3 grid gap-2 md:grid-cols-3">
+            {assessment.recommendations.map((item, index) => (
+              <div key={item} className="rounded-md border border-slate-200 bg-white px-4 py-3 text-sm leading-6 text-slate-700">
+                <span className="mr-2 text-xs font-semibold text-slate-400">{index + 1}</span>{item}
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="mt-5 space-y-3">
+          {assessment.alerts.length ? assessment.alerts.map(renderAlertCard) : (
+            <div className="rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">当前无未关闭术后风险提醒。</div>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -293,6 +483,9 @@ export const CasePage: React.FC = () => {
                   );
                 })}
               </div>
+            </div>
+            <div className="mt-6">
+              {renderStageResult()}
             </div>
           </div>
 
