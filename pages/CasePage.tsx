@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { perioperativePatients, type PerioperativeAlert } from '../lib/perioperativeData';
 import { useCaseMetadata } from '../lib/caseMetadata';
 import { exportJSON } from '../lib/export';
+import { regeneratePerioperativeSuggestion } from '../lib/ai';
 
 type StageKey = 'preoperative' | 'intraoperative' | 'postoperative';
 type CompletedActions = Record<StageKey, string[]>;
@@ -55,6 +56,7 @@ const createEmptyCompletedActions = (): CompletedActions => ({
   intraoperative: [],
   postoperative: [],
 });
+const getAlertStorageKey = (patientId: string, alertId: string) => `perioperative-alert-confirmed:${patientId}:${alertId}`;
 
 export const CasePage: React.FC = () => {
   const { patientId } = useParams();
@@ -66,6 +68,10 @@ export const CasePage: React.FC = () => {
   const [actionLog, setActionLog] = React.useState<string[]>([]);
   const [showReasoning, setShowReasoning] = React.useState(true);
   const [showDiscussionRecord, setShowDiscussionRecord] = React.useState(false);
+  const [activeAlert, setActiveAlert] = React.useState<PerioperativeAlert | null>(null);
+  const [onlineResult, setOnlineResult] = React.useState('');
+  const [onlineError, setOnlineError] = React.useState('');
+  const [isRegenerating, setIsRegenerating] = React.useState(false);
 
   React.useEffect(() => {
     if (!patient) {
@@ -101,6 +107,17 @@ export const CasePage: React.FC = () => {
 
     return resetCaseNumber;
   }, [patient, resetCaseNumber, setCaseNumber]);
+
+  React.useEffect(() => {
+    if (!patient) return;
+    const stageLabel = stageCards.find((stage) => stage.key === activeStage)?.label;
+    const alerts = [
+      ...patient.intraoperativeMonitoring.alerts,
+      ...patient.postoperativeAssessment.alerts,
+    ].filter((alert) => alert.stage === stageLabel);
+    const nextAlert = alerts.find((alert) => !window.sessionStorage.getItem(getAlertStorageKey(patient.id, alert.id)));
+    setActiveAlert(nextAlert || null);
+  }, [activeStage, patient]);
 
   if (!patient) {
     return (
@@ -138,6 +155,8 @@ export const CasePage: React.FC = () => {
     const message = `正在查看${patient.name}的${stage.label}节点：${stage.hint}。`;
     setActiveStage(stage.key);
     setShowDiscussionRecord(false);
+    setOnlineResult('');
+    setOnlineError('');
     setLatestMessage(message);
     saveFlowSnapshot(completedActions, message, actionLog);
   };
@@ -184,6 +203,61 @@ export const CasePage: React.FC = () => {
     setLatestMessage(message);
     setActionLog(nextActionLog);
     saveFlowSnapshot(completedActions, message, nextActionLog);
+  };
+
+  const handleConfirmAlert = () => {
+    if (!activeAlert) return;
+    window.sessionStorage.setItem(getAlertStorageKey(patient.id, activeAlert.id), '1');
+    const message = `${patient.name}：已确认${activeAlert.stage}报警“${activeAlert.title}”，开始按建议处理。`;
+    const nextActionLog = [`${formatTime()} ${activeAlert.stage}｜报警确认：${message}`, ...actionLog].slice(0, 8);
+    setLatestMessage(message);
+    setActionLog(nextActionLog);
+    saveFlowSnapshot(completedActions, message, nextActionLog);
+    setActiveAlert(null);
+  };
+
+  const handleRegenerate = async () => {
+    setIsRegenerating(true);
+    setOnlineResult('');
+    setOnlineError('');
+    const context = activeStage === 'preoperative'
+      ? [
+          `术前评分：${patient.preoperativeAssessment.score}`,
+          `高危因素：${patient.preoperativeAssessment.factors.join('；')}`,
+          `当前处置建议：${patient.preoperativeAssessment.recommendations.join('；')}`,
+        ].join('\n')
+      : activeStage === 'intraoperative'
+        ? [
+            patient.intraoperativeMonitoring.summary,
+            `监测数据：${patient.intraoperativeMonitoring.vitals.map((vital) => `${vital.time} 血压${vital.bloodPressure} 心率${vital.heartRate} SpO2${vital.spo2}% 出血${vital.bleeding} 风险${vital.riskScore}`).join('；')}`,
+            `报警：${patient.intraoperativeMonitoring.alerts.map((alert) => `${alert.message} 建议：${alert.recommendation}`).join('；') || '无'}`,
+          ].join('\n')
+        : [
+            `术后评分：${patient.postoperativeAssessment.score}`,
+            `并发症风险：${patient.postoperativeAssessment.complications.map((item) => `${item.name}${item.probability}`).join('；')}`,
+            `检验恢复：${patient.postoperativeAssessment.labs.map((lab) => `${lab.item}${lab.value}${lab.status}`).join('；')}`,
+            `当前建议：${patient.postoperativeAssessment.recommendations.join('；')}`,
+          ].join('\n');
+
+    try {
+      const result = await regeneratePerioperativeSuggestion({
+        patientName: patient.name,
+        department: patient.department,
+        surgeryName: patient.surgeryName,
+        stage: active.label,
+        context,
+      });
+      setOnlineResult(result);
+      const message = `${patient.name}：已完成${active.label}在线重新推理。`;
+      const nextActionLog = [`${formatTime()} ${active.label}｜在线推理：${message}`, ...actionLog].slice(0, 8);
+      setLatestMessage(message);
+      setActionLog(nextActionLog);
+      saveFlowSnapshot(completedActions, message, nextActionLog);
+    } catch {
+      setOnlineError('在线生成失败，保留当前演示结果。');
+    } finally {
+      setIsRegenerating(false);
+    }
   };
 
   const renderAlertCard = (alert: PerioperativeAlert) => (
@@ -484,6 +558,27 @@ export const CasePage: React.FC = () => {
                 })}
               </div>
             </div>
+            <div className="mt-6 rounded-lg border border-blue-100 bg-blue-50 px-4 py-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div>
+                  <p className="text-sm font-semibold text-blue-900">混合推理模式</p>
+                  <p className="mt-1 text-sm leading-6 text-blue-800">默认展示固定演示结果，也可调用 APIKey.FUN 对当前阶段重新生成建议。</p>
+                </div>
+                <button type="button" onClick={handleRegenerate} disabled={isRegenerating} className="action-primary inline-flex min-h-10 items-center justify-center rounded-md px-3 py-2 text-sm font-semibold disabled:opacity-60">
+                  {isRegenerating ? '生成中...' : '重新推理/生成'}
+                </button>
+              </div>
+              {onlineResult && (
+                <div className="mt-3 rounded-md border border-blue-200 bg-white px-4 py-3 text-sm leading-7 text-slate-700">
+                  {onlineResult}
+                </div>
+              )}
+              {onlineError && (
+                <div className="mt-3 rounded-md border border-amber-200 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">
+                  {onlineError}
+                </div>
+              )}
+            </div>
             <div className="mt-6">
               {renderStageResult()}
             </div>
@@ -517,6 +612,37 @@ export const CasePage: React.FC = () => {
           </div>
         </div>
       </section>
+      {activeAlert && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6" role="dialog" aria-modal="true">
+          <div className={`w-full max-w-2xl overflow-hidden rounded-lg border-2 bg-white shadow-2xl ${
+            activeAlert.type === 'critical' ? 'border-red-500' : 'border-orange-500'
+          }`}>
+            <div className={`px-6 py-5 ${
+              activeAlert.type === 'critical' ? 'bg-red-50 text-red-900' : 'bg-orange-50 text-orange-900'
+            }`}>
+              <p className="text-xl font-semibold">{activeAlert.title}</p>
+              <p className="mt-2 text-sm font-semibold">{activeAlert.message}</p>
+            </div>
+            <div className="px-6 py-5">
+              <div className="rounded-md border border-orange-100 bg-orange-50 px-4 py-4">
+                <p className="text-sm font-semibold text-slate-950">{activeAlert.stage}风险提示</p>
+                <p className="mt-3 text-sm leading-6 text-slate-700">检测到以下高风险并发症需要关注：</p>
+                <ul className="mt-2 space-y-1 text-sm leading-6 text-slate-700">
+                  {activeAlert.factors.map((factor) => (
+                    <li key={factor}>- {factor}</li>
+                  ))}
+                </ul>
+                <p className="mt-4 border-t border-orange-100 pt-3 text-sm font-semibold leading-6 text-slate-800">{activeAlert.recommendation}</p>
+              </div>
+              <button type="button" onClick={handleConfirmAlert} className={`mt-5 inline-flex min-h-11 w-full items-center justify-center rounded-md px-4 text-sm font-semibold text-white ${
+                activeAlert.type === 'critical' ? 'bg-red-600 hover:bg-red-700' : 'bg-orange-600 hover:bg-orange-700'
+              }`}>
+                已知悉，开始处理
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

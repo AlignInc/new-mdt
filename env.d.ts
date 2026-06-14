@@ -21,6 +21,7 @@ declare namespace NodeJS {
     readonly OPENROUTER_MODEL?: string;
     readonly OPENROUTER_BASE_URL?: string;
     readonly OPENROUTER_FALLBACK_MODEL?: string;
+    readonly OPENROUTER_REASONING_EFFORT?: string;
     readonly OPENROUTER_APP_TITLE?: string;
     readonly OPENROUTER_REFERER?: string;
   }

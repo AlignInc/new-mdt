@@ -2,14 +2,23 @@ import { PreopInputs, DifficultCaseInputs, DiscussionMessage } from '../discussi
 import { ComplexQCResult, Attendee, Role, FindingSeverity } from '../types';
 import { fetchWithRetry } from './utils/retry';
 
-const API_KEY = process.env.API_KEY || process.env.OPENROUTER_API_KEY;
-// 在浏览器环境中缺少密钥时，不应在模块加载阶段直接抛错导致整站白屏。
-// 统一在实际调用远端接口前再报错，由页面捕获并提示。
-if (!API_KEY) {
-  try { console.warn('API key not set. Online AI features will be disabled until configured.'); } catch {}
-}
+const DEFINED_ENV: Record<string, string | undefined> = {
+  API_KEY: process.env.API_KEY,
+  OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY,
+  OPENROUTER_MODEL: process.env.OPENROUTER_MODEL,
+  OPENROUTER_FALLBACK_MODEL: process.env.OPENROUTER_FALLBACK_MODEL,
+  OPENROUTER_REASONING_EFFORT: process.env.OPENROUTER_REASONING_EFFORT,
+  OPENROUTER_PRIMARY_PROVIDER: process.env.OPENROUTER_PRIMARY_PROVIDER,
+  OPENROUTER_SECONDARY_PROVIDER: process.env.OPENROUTER_SECONDARY_PROVIDER,
+  OPENROUTER_BASE_URL: process.env.OPENROUTER_BASE_URL,
+  VITE_OPENROUTER_BASE_URL: process.env.VITE_OPENROUTER_BASE_URL,
+  OPENROUTER_APP_TITLE: process.env.OPENROUTER_APP_TITLE,
+  OPENROUTER_REFERER: process.env.OPENROUTER_REFERER,
+};
 
 const readEnv = (key: string): string | undefined => {
+  const defined = DEFINED_ENV[key];
+  if (typeof defined === 'string' && defined.trim()) return defined.trim();
   if (typeof process !== 'undefined' && process?.env && typeof process.env[key] === 'string') {
     return process.env[key];
   }
@@ -22,25 +31,34 @@ const readEnv = (key: string): string | undefined => {
   return undefined;
 };
 
+const API_KEY = readEnv('API_KEY') || readEnv('OPENROUTER_API_KEY');
+// 在浏览器环境中缺少密钥时，不应在模块加载阶段直接抛错导致整站白屏。
+// 统一在实际调用远端接口前再报错，由页面捕获并提示。
+if (!API_KEY) {
+  try { console.warn('API key not set. Online AI features will be disabled until configured.'); } catch {}
+}
+
 const sanitizeBaseUrl = (value?: string): string => {
   if (!value) return 'https://openrouter.ai/api/v1';
   return value.replace(/\/+$/, '');
 };
 
+const OPENROUTER_BASE = sanitizeBaseUrl(readEnv('OPENROUTER_BASE_URL') || readEnv('VITE_OPENROUTER_BASE_URL'));
 const OPENROUTER_MODEL = readEnv('OPENROUTER_MODEL') || 'openai/gpt-oss-120b';
 const OPENROUTER_FALLBACK_MODEL = readEnv('OPENROUTER_FALLBACK_MODEL') || 'openai/gpt-oss-120b';
+const OPENROUTER_REASONING_EFFORT = readEnv('OPENROUTER_REASONING_EFFORT');
 const PRIMARY_PROVIDER = readEnv('OPENROUTER_PRIMARY_PROVIDER') || 'baseten/fp4';
 const SECONDARY_PROVIDER = readEnv('OPENROUTER_SECONDARY_PROVIDER') || 'groq';
+const IS_OPENROUTER_ENDPOINT = new URL(OPENROUTER_BASE).hostname.endsWith('openrouter.ai');
 
 const uniqueProviders = (order: Array<string | undefined>) =>
   order.filter((provider, index, arr) => provider && arr.indexOf(provider) === index) as string[];
 
 const buildProviderExtra = (order: string[]) =>
-  order.length ? { provider: { order, allow_fallbacks: true } } : undefined;
+  IS_OPENROUTER_ENDPOINT && order.length ? { provider: { order, allow_fallbacks: true } } : undefined;
 
 const DEFAULT_PROVIDER_EXTRA = buildProviderExtra(uniqueProviders([PRIMARY_PROVIDER, SECONDARY_PROVIDER]));
 const SECONDARY_PROVIDER_EXTRA = buildProviderExtra(uniqueProviders([SECONDARY_PROVIDER, PRIMARY_PROVIDER]));
-const OPENROUTER_BASE = sanitizeBaseUrl(readEnv('OPENROUTER_BASE_URL') || readEnv('VITE_OPENROUTER_BASE_URL'));
 
 type ChatMessage = { role: 'system' | 'user' | 'assistant'; content: string };
 
@@ -215,6 +233,7 @@ async function openrouterChat(
     temperature: 0.2,
     include_reasoning: false,
     tool_choice: 'none',
+    ...(OPENROUTER_REASONING_EFFORT ? { reasoning_effort: OPENROUTER_REASONING_EFFORT } : {}),
     ...mergedExtra,
   });
 
@@ -950,6 +969,45 @@ export async function generateFinalReportWithFallback(
   return mode === 'preop'
     ? localPreopFinal(inputs as Partial<PreopInputs>, participants, summaryMd)
     : localMdtFinal(inputs as Partial<DifficultCaseInputs>, participants, summaryMd);
+}
+
+export type PerioperativeRegenerationInput = {
+  patientName: string;
+  department: string;
+  surgeryName: string;
+  stage: '术前' | '术中' | '术后';
+  context: string;
+};
+
+export async function regeneratePerioperativeSuggestion(input: PerioperativeRegenerationInput): Promise<string> {
+  const payload: ChatMessage[] = [
+    {
+      role: 'system',
+      content: '你是围手术期风险评估助手。请用中文输出一段可直接给医生看的简洁建议，包含风险判断、依据和处置建议。不要输出免责声明。',
+    },
+    {
+      role: 'user',
+      content: [
+        `患者：${input.patientName}`,
+        `科室：${input.department}`,
+        `拟行/已行手术：${input.surgeryName}`,
+        `当前阶段：${input.stage}`,
+        '病例与监测上下文：',
+        input.context,
+      ].join('\n'),
+    },
+  ];
+  const resp = await openrouterChat(payload, {
+    extra: {
+      max_tokens: 360,
+    },
+  });
+  const json = await resp.json();
+  const text = extractTextFromCompletion(json);
+  if (!text) {
+    throw new Error('Perioperative regeneration returned empty content.');
+  }
+  return sanitizeAgentOutput(text);
 }
 
 

@@ -57,6 +57,8 @@ const apiKey = process.env.OPENROUTER_API_KEY;
 const model = process.env.OPENROUTER_MODEL || 'openai/gpt-oss-120b';
 const baseUrl = (pickEnv('OPENROUTER_BASE_URL') || 'https://openrouter.ai/api/v1').replace(/\/+$/, '');
 const endpoint = `${baseUrl}/chat/completions`;
+const isOpenRouterEndpoint = new URL(baseUrl).hostname.endsWith('openrouter.ai');
+const reasoningEffort = pickEnv('OPENROUTER_REASONING_EFFORT');
 
 if (!apiKey) {
   console.error('❌ OPENROUTER_API_KEY not set.');
@@ -77,7 +79,7 @@ const providerOrder = [process.env.OPENROUTER_PRIMARY_PROVIDER || 'baseten/fp4',
 const secondaryFirstProviderOrder = [process.env.OPENROUTER_SECONDARY_PROVIDER || 'groq', process.env.OPENROUTER_PRIMARY_PROVIDER || 'baseten/fp4']
   .filter((value, index, arr) => value && arr.indexOf(value) === index);
 
-const buildProviderExtra = (order) => (order.length ? { provider: { order, allow_fallbacks: true } } : {});
+const buildProviderExtra = (order) => (isOpenRouterEndpoint && order.length ? { provider: { order, allow_fallbacks: true } } : {});
 
 const buildPayload = (targetModel, preferSecondary = false) => ({
   model: targetModel,
@@ -103,6 +105,7 @@ const buildPayload = (targetModel, preferSecondary = false) => ({
   },
   include_reasoning: false,
   tool_choice: 'none',
+  ...(reasoningEffort ? { reasoning_effort: reasoningEffort } : {}),
   ...buildProviderExtra(preferSecondary ? secondaryFirstProviderOrder : providerOrder)
 });
 
