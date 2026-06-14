@@ -1,12 +1,9 @@
 import React from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { perioperativePatients, type PerioperativeStage } from '../lib/perioperativeData';
+import { getPerioperativeAlertCount, perioperativePatients, type PerioperativeStage } from '../lib/perioperativeData';
 import { exportJSON } from '../lib/export';
 
 type StageFilter = '全部' | PerioperativeStage;
-
-const getAlertCount = (patient: (typeof perioperativePatients)[number]) =>
-  patient.intraoperativeMonitoring.alerts.length + patient.postoperativeAssessment.alerts.length;
 
 export const WorklistPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -15,10 +12,10 @@ export const WorklistPage: React.FC = () => {
   const [alertsOnly, setAlertsOnly] = React.useState(searchParams.get('alerts') === 'open');
   const [statusMessage, setStatusMessage] = React.useState('队列按高风险和未关闭报警优先排序。');
   const highRiskCount = perioperativePatients.filter((patient) => patient.riskLevel === '高风险').length;
-  const alertCount = perioperativePatients.reduce((sum, patient) => sum + getAlertCount(patient), 0);
+  const alertCount = perioperativePatients.reduce((sum, patient) => sum + getPerioperativeAlertCount(patient), 0);
   const visiblePatients = perioperativePatients.filter((patient) => {
     if (riskOnly && patient.riskLevel !== '高风险') return false;
-    if (alertsOnly && getAlertCount(patient) === 0) return false;
+    if (alertsOnly && getPerioperativeAlertCount(patient) === 0) return false;
     if (stageFilter !== '全部' && patient.stage !== stageFilter) return false;
     return true;
   });
@@ -195,8 +192,8 @@ export const WorklistPage: React.FC = () => {
                 <p className={`mt-2 text-sm font-semibold ${patient.preoperativeAssessment.score >= 80 ? 'risk-text-high' : 'risk-text-warning'}`}>
                   术前 {patient.preoperativeAssessment.score} 分
                 </p>
-                <p className={`mt-1 text-sm font-semibold ${getAlertCount(patient) > 0 ? 'risk-text-high' : 'text-slate-500'}`}>
-                  报警 {getAlertCount(patient)} 条
+                <p className={`mt-1 text-sm font-semibold ${getPerioperativeAlertCount(patient) > 0 ? 'risk-text-high' : 'text-slate-500'}`}>
+                  报警 {getPerioperativeAlertCount(patient)} 条
                 </p>
               </div>
               <Link

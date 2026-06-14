@@ -26,7 +26,7 @@ export const PAGE_CONFIG: Record<TemplateType, PageConfig> = {
   },
   difficult_case: {
     title: '疑难病例 MDT 记录',
-    description: '仅需首次病程和小结，AI 模拟影像、病理、肿瘤、放疗各科专家观点。',
+    description: '仅需首次病程和小结，AI 组织影像、病理、肿瘤、放疗各科专家观点。',
   },
 };
 

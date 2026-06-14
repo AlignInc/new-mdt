@@ -14,7 +14,7 @@ type CaseFlowSnapshot = {
 };
 
 const stageCards: Array<{ key: StageKey; label: '术前' | '术中' | '术后'; status: string; hint: string }> = [
-  { key: 'preoperative', label: '术前', status: '专家讨论与风险预测', hint: '语音识别、模型总结、风险预测对比、术前讨论记录' },
+  { key: 'preoperative', label: '术前', status: '专家讨论与风险评估', hint: '资料识别、模型总结、高危因素、术前讨论记录' },
   { key: 'intraoperative', label: '术中', status: '实时监测与风险报警', hint: '监测数据、风险报警、处置建议、处理确认' },
   { key: 'postoperative', label: '术后', status: '二次干预与并发症预防', hint: '多方信息汇总、复查计划、护理随访、风险关闭' },
 ];
@@ -27,25 +27,19 @@ const stageKeyByLabel: Record<'术前' | '术中' | '术后', StageKey> = {
 
 const stageActions: Record<StageKey, Array<{ label: string; result: string }>> = {
   preoperative: [
-    { label: '开始术前评估', result: '已创建术前评估任务，并锁定 4 级手术风险评估清单。' },
-    { label: '录音/上传谈话', result: '已记录专家谈话资料，等待语音识别和发言人分段。' },
-    { label: '语音识别', result: '已完成专家谈话转写，识别主持人、外科、麻醉和护理意见。' },
+    { label: '资料识别', result: '已完成患者资料和专家谈话整理，识别主持人、外科、麻醉和护理意见。' },
     { label: '模型总结', result: '已生成专家意见摘要，提取主要风险点和围术期管理重点。' },
-    { label: '风险预测对比', result: '已对比规则风险、模型预测和专家判断，形成差异提示。' },
     { label: '生成术前讨论记录', result: '已生成标准术前讨论记录草稿，可继续人工修订。' },
     { label: '医生确认', result: '医生已确认术前评估结果，术前节点进入完成状态。' },
   ],
   intraoperative: [
     { label: '接入监测数据', result: '已接入生理电和生命体征监测数据，进入实时跟踪状态。' },
-    { label: '查看趋势', result: '已展开血压、心率、血氧、出血量和尿量趋势摘要。' },
-    { label: '确认报警', result: '已确认当前风险报警，并记录处理人和确认时间。' },
-    { label: '生成处置建议', result: '已根据报警原因生成术中处置建议，提示备血、复核出血和调整用药。' },
+    { label: '确认报警与建议', result: '已确认当前风险报警，并生成术中处置建议。' },
     { label: '标记处置完成', result: '已关闭本轮报警，患者转入持续观察。' },
   ],
   postoperative: [
     { label: '生成二次干预计划', result: '已结合术前评估、术中报警和术后恢复信息生成二次干预计划。' },
-    { label: '分配随访任务', result: '已分配复查、护理观察和专科随访任务。' },
-    { label: '更新恢复状态', result: '已更新术后恢复状态，并刷新并发症风险提示。' },
+    { label: '分配复查随访', result: '已分配复查、护理观察和专科随访任务。' },
     { label: '关闭风险', result: '已关闭已处理风险，保留未关闭事项进入后续随访。' },
   ],
 };
@@ -57,6 +51,20 @@ const createEmptyCompletedActions = (): CompletedActions => ({
   postoperative: [],
 });
 const getAlertStorageKey = (patientId: string, alertId: string) => `perioperative-alert-confirmed:${patientId}:${alertId}`;
+const stageIndexByKey: Record<StageKey, number> = {
+  preoperative: 0,
+  intraoperative: 1,
+  postoperative: 2,
+};
+const stageIndexByLabel: Record<'术前' | '术中' | '术后', number> = {
+  术前: 0,
+  术中: 1,
+  术后: 2,
+};
+const getPatientAlerts = (patient: NonNullable<(typeof perioperativePatients)[number]>) => [
+  ...patient.intraoperativeMonitoring.alerts,
+  ...patient.postoperativeAssessment.alerts,
+];
 
 export const CasePage: React.FC = () => {
   const { patientId } = useParams();
@@ -69,6 +77,7 @@ export const CasePage: React.FC = () => {
   const [showReasoning, setShowReasoning] = React.useState(true);
   const [showDiscussionRecord, setShowDiscussionRecord] = React.useState(false);
   const [activeAlert, setActiveAlert] = React.useState<PerioperativeAlert | null>(null);
+  const [confirmedAlertIds, setConfirmedAlertIds] = React.useState<string[]>([]);
   const [onlineResult, setOnlineResult] = React.useState('');
   const [onlineError, setOnlineError] = React.useState('');
   const [isRegenerating, setIsRegenerating] = React.useState(false);
@@ -81,6 +90,11 @@ export const CasePage: React.FC = () => {
 
     setCaseNumber(patient.inpatientNo);
     setActiveStage(stageKeyByLabel[patient.stage]);
+    setConfirmedAlertIds(
+      getPatientAlerts(patient)
+        .filter((alert) => alert.confirmed || window.sessionStorage.getItem(getAlertStorageKey(patient.id, alert.id)))
+        .map((alert) => alert.id),
+    );
     const stored = window.sessionStorage.getItem(`perioperative-case-flow:${patient.id}`);
     if (stored) {
       const snapshot = JSON.parse(stored) as CaseFlowSnapshot;
@@ -110,14 +124,17 @@ export const CasePage: React.FC = () => {
 
   React.useEffect(() => {
     if (!patient) return;
-    const stageLabel = stageCards.find((stage) => stage.key === activeStage)?.label;
-    const alerts = [
-      ...patient.intraoperativeMonitoring.alerts,
-      ...patient.postoperativeAssessment.alerts,
-    ].filter((alert) => alert.stage === stageLabel);
-    const nextAlert = alerts.find((alert) => !window.sessionStorage.getItem(getAlertStorageKey(patient.id, alert.id)));
+    const currentStageIndex = stageIndexByLabel[patient.stage];
+    const alerts = getPatientAlerts(patient)
+      .filter((alert) => stageIndexByLabel[alert.stage] <= currentStageIndex)
+      .sort((first, second) => {
+        if (first.stage === patient.stage && second.stage !== patient.stage) return -1;
+        if (first.stage !== patient.stage && second.stage === patient.stage) return 1;
+        return stageIndexByLabel[first.stage] - stageIndexByLabel[second.stage];
+      });
+    const nextAlert = alerts.find((alert) => !confirmedAlertIds.includes(alert.id));
     setActiveAlert(nextAlert || null);
-  }, [activeStage, patient]);
+  }, [confirmedAlertIds, patient]);
 
   if (!patient) {
     return (
@@ -136,9 +153,13 @@ export const CasePage: React.FC = () => {
 
   const active = stageCards.find((stage) => stage.key === activeStage) || stageCards[0];
   const currentStageIndex = stageCards.findIndex((stage) => stage.label === patient.stage);
+  const activeStageIndex = stageIndexByKey[activeStage];
+  const isActiveStageFuture = activeStageIndex > currentStageIndex;
   const activeActions = stageActions[activeStage];
   const activeCompleted = completedActions[activeStage];
   const activeProgress = `${activeCompleted.length}/${activeActions.length}`;
+  const getOpenAlertCount = (alerts: PerioperativeAlert[]) =>
+    alerts.filter((alert) => !confirmedAlertIds.includes(alert.id) && !alert.confirmed).length;
 
   const saveFlowSnapshot = (nextCompletedActions: CompletedActions, nextMessage: string, nextActionLog: string[]) => {
     window.sessionStorage.setItem(
@@ -152,7 +173,10 @@ export const CasePage: React.FC = () => {
   };
 
   const handleStageSelect = (stage: (typeof stageCards)[number]) => {
-    const message = `正在查看${patient.name}的${stage.label}节点：${stage.hint}。`;
+    const futureStage = stageIndexByKey[stage.key] > currentStageIndex;
+    const message = futureStage
+      ? `${patient.name}尚未进入${stage.label}阶段，暂无真实记录。`
+      : `正在查看${patient.name}的${stage.label}节点：${stage.hint}。`;
     setActiveStage(stage.key);
     setShowDiscussionRecord(false);
     setOnlineResult('');
@@ -208,6 +232,7 @@ export const CasePage: React.FC = () => {
   const handleConfirmAlert = () => {
     if (!activeAlert) return;
     window.sessionStorage.setItem(getAlertStorageKey(patient.id, activeAlert.id), '1');
+    setConfirmedAlertIds((ids) => ids.includes(activeAlert.id) ? ids : [...ids, activeAlert.id]);
     const message = `${patient.name}：已确认${activeAlert.stage}报警“${activeAlert.title}”，开始按建议处理。`;
     const nextActionLog = [`${formatTime()} ${activeAlert.stage}｜报警确认：${message}`, ...actionLog].slice(0, 8);
     setLatestMessage(message);
@@ -217,6 +242,12 @@ export const CasePage: React.FC = () => {
   };
 
   const handleRegenerate = async () => {
+    if (isActiveStageFuture) {
+      setOnlineResult('');
+      setOnlineError(`患者尚未进入${active.label}阶段，暂无可重新生成的真实记录。`);
+      return;
+    }
+
     setIsRegenerating(true);
     setOnlineResult('');
     setOnlineError('');
@@ -260,34 +291,54 @@ export const CasePage: React.FC = () => {
     }
   };
 
-  const renderAlertCard = (alert: PerioperativeAlert) => (
-    <div
-      key={alert.id}
-      className={`rounded-md border px-4 py-3 ${
-        alert.type === 'critical'
-          ? 'border-red-200 bg-red-50 text-red-900'
-          : 'border-amber-200 bg-amber-50 text-amber-900'
-      }`}
-    >
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-sm font-semibold">{alert.title}</p>
-          <p className="mt-1 text-sm leading-6">{alert.message}</p>
-        </div>
-        <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold">风险评分 {alert.riskScore}</span>
-      </div>
-      <div className="mt-3 flex flex-wrap gap-2">
-        {alert.factors.map((factor) => (
-          <span key={factor} className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold">
-            {factor}
+  const renderAlertCard = (alert: PerioperativeAlert) => {
+    const confirmed = confirmedAlertIds.includes(alert.id) || alert.confirmed;
+    const alertStateLabel = confirmed ? '已确认' : '未关闭';
+    return (
+      <div
+        key={alert.id}
+        className={`rounded-md border px-4 py-3 ${
+          confirmed
+            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+            : alert.type === 'critical'
+              ? 'border-red-200 bg-red-50 text-red-900'
+              : 'border-amber-200 bg-amber-50 text-amber-900'
+        }`}
+      >
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <p className="text-sm font-semibold">{alert.title}</p>
+            <p className="mt-1 text-sm leading-6">{alert.message}</p>
+          </div>
+          <span className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold">
+            {alertStateLabel} · 风险评分 {alert.riskScore}
           </span>
-        ))}
+        </div>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {alert.factors.map((factor) => (
+            <span key={factor} className="rounded-full bg-white/80 px-3 py-1 text-xs font-semibold">
+              {factor}
+            </span>
+          ))}
+        </div>
+        <p className="mt-3 border-t border-current/10 pt-3 text-sm font-semibold">AI处置建议：{alert.recommendation}</p>
       </div>
-      <p className="mt-3 border-t border-current/10 pt-3 text-sm font-semibold">AI处置建议：{alert.recommendation}</p>
-    </div>
-  );
+    );
+  };
 
   const renderStageResult = () => {
+    if (isActiveStageFuture) {
+      return (
+        <div className="rounded-lg border border-slate-200 bg-slate-50 p-5">
+          <p className="text-sm font-semibold text-slate-500">{active.label}阶段记录</p>
+          <h4 className="mt-2 text-xl font-semibold text-slate-950">尚未进入该阶段</h4>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            当前患者真实进度为{patient.stage}，系统暂未生成{active.label}阶段的监测、报警或处置记录。
+          </p>
+        </div>
+      );
+    }
+
     if (activeStage === 'preoperative') {
       const assessment = patient.preoperativeAssessment;
       return (
@@ -360,7 +411,9 @@ export const CasePage: React.FC = () => {
               <h4 className="mt-2 text-xl font-semibold text-slate-950">实时监测与报警记录</h4>
               <p className="mt-2 text-sm leading-6 text-slate-600">{monitoring.summary}</p>
             </div>
-            <span className="state-chip-info rounded-md border px-3 py-2 text-xs font-semibold">监测 {monitoring.vitals.length} 次 / 报警 {monitoring.alerts.length} 条</span>
+            <span className="state-chip-info rounded-md border px-3 py-2 text-xs font-semibold">
+              监测 {monitoring.vitals.length} 次 / 未关闭 {getOpenAlertCount(monitoring.alerts)} / 共 {monitoring.alerts.length}
+            </span>
           </div>
           <div className="mt-5 overflow-hidden rounded-md border border-slate-200 bg-white">
             <div className="grid grid-cols-7 gap-2 bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-500">
@@ -402,7 +455,9 @@ export const CasePage: React.FC = () => {
             <h4 className="mt-2 text-xl font-semibold text-slate-950">{assessment.level} · {assessment.score} 分</h4>
             <p className="mt-2 text-sm text-slate-500">生成时间：{assessment.generatedAt}</p>
           </div>
-          <span className="state-chip-info rounded-md border px-3 py-2 text-xs font-semibold">并发症 {assessment.complications.length} 项 / 提醒 {assessment.alerts.length} 条</span>
+          <span className="state-chip-info rounded-md border px-3 py-2 text-xs font-semibold">
+            并发症 {assessment.complications.length} 项 / 未关闭 {getOpenAlertCount(assessment.alerts)} / 共 {assessment.alerts.length}
+          </span>
         </div>
         <div className="mt-5 grid gap-4 lg:grid-cols-2">
           <div>
@@ -531,14 +586,14 @@ export const CasePage: React.FC = () => {
           <div>
             <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
               <div>
-                <p className="text-sm font-semibold text-slate-500">正在查看：{active.label}业务动作</p>
+                <p className="text-sm font-semibold text-slate-500">正在查看：{active.label}阶段</p>
                 <h3 className="mt-2 text-xl font-semibold text-slate-950">{active.status}</h3>
                 <p className="mt-2 text-sm leading-6 text-slate-600">{active.hint}</p>
               </div>
-              <span className="state-chip-info rounded-md border px-3 py-2 text-xs font-semibold">完成进度：{activeProgress}</span>
+              <span className="state-chip-info rounded-md border px-3 py-2 text-xs font-semibold">{isActiveStageFuture ? '未开始' : `完成进度：${activeProgress}`}</span>
             </div>
             <div className="mt-5 border-t border-slate-200 pt-5">
-              <p className="text-sm font-semibold text-slate-950">按业务顺序推进</p>
+              <p className="text-sm font-semibold text-slate-950">{isActiveStageFuture ? '尚未进入该阶段' : '按业务顺序推进'}</p>
               <div className="mt-3 grid gap-3 md:grid-cols-2">
                 {activeActions.map((action, index) => {
                   const done = activeCompleted.includes(action.label);
@@ -546,13 +601,16 @@ export const CasePage: React.FC = () => {
                     <button
                       key={action.label}
                       type="button"
+                      disabled={isActiveStageFuture}
                       onClick={() => handleAction(index, action.label, action.result)}
                       className={`clinical-action min-h-11 rounded-md border px-4 py-3 text-left text-sm font-semibold transition-colors ${
-                        done ? 'risk-chip-low border-emerald-200' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                        isActiveStageFuture
+                          ? 'cursor-not-allowed border-slate-200 bg-slate-100 text-slate-400'
+                          : done ? 'risk-chip-low border-emerald-200' : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                       }`}
                     >
                       <span className="mr-2 text-xs text-slate-400">{String(index + 1).padStart(2, '0')}</span>
-                      {done ? '已完成 · ' : ''}{action.label}
+                      {!isActiveStageFuture && done ? '已完成 · ' : ''}{action.label}
                     </button>
                   );
                 })}
@@ -564,8 +622,8 @@ export const CasePage: React.FC = () => {
                   <p className="text-sm font-semibold text-blue-900">混合推理模式</p>
                   <p className="mt-1 text-sm leading-6 text-blue-800">默认展示固定演示结果，也可调用 APIKey.FUN 对当前阶段重新生成建议。</p>
                 </div>
-                <button type="button" onClick={handleRegenerate} disabled={isRegenerating} className="action-primary inline-flex min-h-10 items-center justify-center rounded-md px-3 py-2 text-sm font-semibold disabled:opacity-60">
-                  {isRegenerating ? '生成中...' : '重新推理/生成'}
+                <button type="button" onClick={handleRegenerate} disabled={isRegenerating || isActiveStageFuture} className="action-primary inline-flex min-h-10 items-center justify-center rounded-md px-3 py-2 text-sm font-semibold disabled:opacity-60">
+                  {isRegenerating ? '生成中...' : isActiveStageFuture ? '未到阶段' : '重新推理/生成'}
                 </button>
               </div>
               {onlineResult && (
@@ -600,17 +658,6 @@ export const CasePage: React.FC = () => {
           </aside>
         </div>
 
-        <div className="mt-7 border-t border-slate-200 pt-5">
-          <p className="text-sm font-semibold text-slate-950">{active.label}建议</p>
-          <div className="mt-3 grid gap-3 lg:grid-cols-3">
-            {patient.suggestions[activeStage].map((suggestion, index) => (
-              <div key={suggestion} className="flex gap-3 rounded-md border border-slate-200 bg-slate-50 px-4 py-3 text-sm leading-6 text-slate-700">
-                <span className="mt-0.5 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full bg-white text-xs font-semibold text-slate-600">{index + 1}</span>
-                {suggestion}
-              </div>
-            ))}
-          </div>
-        </div>
       </section>
       {activeAlert && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 px-4 py-6" role="dialog" aria-modal="true">

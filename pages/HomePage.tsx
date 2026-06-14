@@ -1,12 +1,12 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { perioperativePatients, perioperativeStageSummary } from '../lib/perioperativeData';
+import { getPerioperativeAlertCount, perioperativePatients, perioperativeStageSummary } from '../lib/perioperativeData';
 import { exportMarkdown } from '../lib/export';
 
 export const HomePage: React.FC = () => {
   const [syncMessage, setSyncMessage] = React.useState('东软系统已于 10:30 同步今日 4 级手术患者。');
   const highRiskCount = perioperativePatients.filter((patient) => patient.riskLevel === '高风险').length;
-  const alertCount = perioperativePatients.reduce((sum, patient) => sum + patient.alerts, 0);
+  const alertCount = perioperativePatients.reduce((sum, patient) => sum + getPerioperativeAlertCount(patient), 0);
   const priorityPatients = perioperativePatients.filter((patient) => patient.riskLevel === '高风险').slice(0, 2);
   const firstPriorityPatient = priorityPatients[0] || perioperativePatients[0];
   const handleSync = () => {
@@ -22,7 +22,7 @@ export const HomePage: React.FC = () => {
       `未关闭报警：${alertCount} 条`,
       '',
       '## 重点患者',
-      ...priorityPatients.map((patient) => `- ${patient.name}｜${patient.surgeryName}｜${patient.stage}｜报警 ${patient.alerts} 条`),
+      ...priorityPatients.map((patient) => `- ${patient.name}｜${patient.surgeryName}｜${patient.stage}｜报警 ${getPerioperativeAlertCount(patient)} 条`),
     ].join('\n');
     exportMarkdown(content, '围手术期风险管理日报.md');
     setSyncMessage('已生成今日围手术期风险管理日报，可用于院内汇报或 PPT 材料整理。');
@@ -113,7 +113,7 @@ export const HomePage: React.FC = () => {
                   </div>
                   <p className="mt-2 text-sm leading-6 text-slate-600">{patient.surgeryName}</p>
                   <div className="mt-3 flex items-center justify-between gap-3">
-                    <p className="text-sm text-slate-500">{patient.stage} / 报警 {patient.alerts} 条</p>
+                    <p className="text-sm text-slate-500">{patient.stage} / 报警 {getPerioperativeAlertCount(patient)} 条</p>
                     <Link to={`/case/${patient.id}`} className="text-sm font-semibold text-blue-700 hover:text-blue-800">
                       进入业务流
                     </Link>

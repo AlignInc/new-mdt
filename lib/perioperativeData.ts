@@ -80,6 +80,18 @@ export type PerioperativePatient = {
   postoperativeAssessment: PostoperativeAssessment;
 };
 
+const perioperativeStageRank: Record<PerioperativeStage, number> = {
+  术前: 0,
+  术中: 1,
+  术后: 2,
+};
+
+export const getPerioperativeAlertCount = (patient: PerioperativePatient) =>
+  [
+    ...patient.intraoperativeMonitoring.alerts,
+    ...patient.postoperativeAssessment.alerts,
+  ].filter((alert) => perioperativeStageRank[alert.stage] <= perioperativeStageRank[patient.stage]).length;
+
 export const perioperativePatients: PerioperativePatient[] = [
   {
     id: 'HD-20260613-006',
@@ -94,7 +106,7 @@ export const perioperativePatients: PerioperativePatient[] = [
     plannedTime: '2026-06-13 08:30',
     stage: '术后',
     riskLevel: '高风险',
-    alerts: 3,
+    alerts: 2,
     dataSource: 'Oracle同步',
     suggestions: {
       preoperative: ['术前复核心功能、凝血和肾功能，完成麻醉、ICU、备血和血管活性药预案。', '围绕冠心病、高龄和低蛋白状态生成术前讨论记录，并明确术后出血与低心排监测阈值。'],
@@ -224,20 +236,13 @@ export const perioperativePatients: PerioperativePatient[] = [
       ],
     },
     postoperativeAssessment: {
-      score: 68,
-      level: '中风险',
-      complications: [
-        { name: '术后出血', probability: '中风险', basis: '术中出血量中等，需观察血尿颜色。' },
-        { name: '泌尿系感染', probability: '中风险', basis: '术前尿白细胞升高，需继续抗感染。' },
-      ],
-      labs: [
-        { item: '血钠', value: '134mmol/L', status: '轻度偏低', recommendation: '复查电解质，限制低渗液体输入。' },
-        { item: '尿色', value: '淡红色', status: '需观察', recommendation: '保持冲洗通畅，记录颜色和血块。' },
-        { item: '体温', value: '37.6°C', status: '临界', recommendation: '结合血常规和尿培养调整抗感染方案。' },
-      ],
-      recommendations: ['术后 24 小时持续膀胱冲洗，观察尿色和血块。', '复查血钠、血红蛋白和感染指标。', '拔管前评估排尿通畅度和残余尿量。'],
+      score: 0,
+      level: '低风险',
+      complications: [],
+      labs: [],
+      recommendations: [],
       alerts: [],
-      generatedAt: '2026-06-12 18:30',
+      generatedAt: '',
     },
   },
   {
@@ -251,7 +256,7 @@ export const perioperativePatients: PerioperativePatient[] = [
     surgeryName: '胸腔镜右肺上叶切除术',
     surgeryLevel: '4 级',
     plannedTime: '2026-06-13 10:30',
-    stage: '术前',
+    stage: '术后',
     riskLevel: '中风险',
     alerts: 0,
     dataSource: 'Oracle同步',
@@ -275,7 +280,7 @@ export const perioperativePatients: PerioperativePatient[] = [
       generatedAt: '2026-06-12 15:40',
     },
     intraoperativeMonitoring: {
-      summary: '模拟术中单肺通气后血氧短时下降，调整通气参数后恢复。',
+      summary: '术中单肺通气后血氧短时下降，调整通气参数后恢复。',
       vitals: [
         { time: '10:45', bloodPressure: '128/78', heartRate: 74, spo2: 99, bleeding: '50ml', urine: '40ml', riskScore: 34 },
         { time: '11:20', bloodPressure: '122/74', heartRate: 82, spo2: 95, bleeding: '120ml', urine: '35ml', riskScore: 56 },
@@ -314,7 +319,7 @@ export const perioperativePatients: PerioperativePatient[] = [
     plannedTime: '2026-06-14 09:00',
     stage: '术前',
     riskLevel: '高风险',
-    alerts: 1,
+    alerts: 0,
     dataSource: 'Oracle同步',
     suggestions: {
       preoperative: ['术前复核贫血、低蛋白、凝血和营养状态，完成麻醉评估和备血确认。'],
@@ -336,49 +341,24 @@ export const perioperativePatients: PerioperativePatient[] = [
       generatedAt: '2026-06-13 16:30',
     },
     intraoperativeMonitoring: {
-      summary: '模拟术中分离胃周组织时出血量上升，经止血和补液后趋于稳定。',
-      vitals: [
-        { time: '09:20', bloodPressure: '130/78', heartRate: 78, spo2: 99, bleeding: '80ml', urine: '50ml', riskScore: 38 },
-        { time: '10:15', bloodPressure: '116/70', heartRate: 88, spo2: 98, bleeding: '300ml', urine: '35ml', riskScore: 62 },
-        { time: '11:00', bloodPressure: '104/66', heartRate: 96, spo2: 97, bleeding: '520ml', urine: '28ml', riskScore: 74 },
-        { time: '11:45', bloodPressure: '112/68', heartRate: 90, spo2: 98, bleeding: '600ml', urine: '35ml', riskScore: 66 },
-      ],
-      alerts: [
-        {
-          id: 'zjg-intra-bleeding',
-          type: 'warning',
-          stage: '术中',
-          title: '术中预警',
-          message: '出血量和心率同步上升，建议复核止血和容量管理。',
-          riskScore: 74,
-          factors: ['累计出血量 520ml', '心率 96次/分', '尿量下降', '术前贫血'],
-          recommendation: '复核胃周出血点，启动血红蛋白快速评估，必要时提前使用备血。',
-          confirmed: false,
-        },
-      ],
+      summary: '',
+      vitals: [],
+      alerts: [],
     },
     postoperativeAssessment: {
-      score: 78,
-      level: '高风险',
-      complications: [
-        { name: '吻合口漏', probability: '中高风险', basis: '低蛋白和肿瘤根治术后组织愈合风险增加。' },
-        { name: '腹腔感染', probability: '中风险', basis: '根治术后需结合体温、腹痛和引流液判断。' },
-        { name: '营养不良', probability: '高风险', basis: '术前白蛋白低且体重下降。' },
-      ],
-      labs: [
-        { item: '白蛋白', value: '28g/L', status: '低', recommendation: '营养科会诊，制定肠内/肠外营养过渡方案。' },
-        { item: 'CRP', value: '62mg/L', status: '升高', recommendation: '结合体温、腹痛和引流液动态复查。' },
-        { item: '腹腔引流液', value: '淡血性 120ml/d', status: '需观察', recommendation: '记录颜色、量和气味，警惕吻合口漏。' },
-      ],
-      recommendations: ['术后每日复核腹部体征、体温、引流液和感染指标。', '营养科参与制定 7 天营养支持计划。', '早期活动并执行血栓预防。'],
+      score: 0,
+      level: '低风险',
+      complications: [],
+      labs: [],
+      recommendations: [],
       alerts: [],
-      generatedAt: '2026-06-14 17:20',
+      generatedAt: '',
     },
   },
 ];
 
 export const perioperativeStageSummary = [
-  { stage: '术前', count: 2, status: '讨论与风险预测生成中' },
+  { stage: '术前', count: 1, status: '术前讨论与风险评估已生成' },
   { stage: '术中', count: 1, status: '实时监测与报警待处理' },
-  { stage: '术后', count: 1, status: '二次干预建议已生成' },
+  { stage: '术后', count: 2, status: '二次干预建议已生成' },
 ];
