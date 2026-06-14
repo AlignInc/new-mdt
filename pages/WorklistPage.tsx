@@ -5,6 +5,9 @@ import { exportJSON } from '../lib/export';
 
 type StageFilter = '全部' | PerioperativeStage;
 
+const getAlertCount = (patient: (typeof perioperativePatients)[number]) =>
+  patient.intraoperativeMonitoring.alerts.length + patient.postoperativeAssessment.alerts.length;
+
 export const WorklistPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [stageFilter, setStageFilter] = React.useState<StageFilter>((searchParams.get('stage') as StageFilter) || '全部');
@@ -12,10 +15,10 @@ export const WorklistPage: React.FC = () => {
   const [alertsOnly, setAlertsOnly] = React.useState(searchParams.get('alerts') === 'open');
   const [statusMessage, setStatusMessage] = React.useState('队列按高风险和未关闭报警优先排序。');
   const highRiskCount = perioperativePatients.filter((patient) => patient.riskLevel === '高风险').length;
-  const alertCount = perioperativePatients.reduce((sum, patient) => sum + patient.alerts, 0);
+  const alertCount = perioperativePatients.reduce((sum, patient) => sum + getAlertCount(patient), 0);
   const visiblePatients = perioperativePatients.filter((patient) => {
     if (riskOnly && patient.riskLevel !== '高风险') return false;
-    if (alertsOnly && patient.alerts === 0) return false;
+    if (alertsOnly && getAlertCount(patient) === 0) return false;
     if (stageFilter !== '全部' && patient.stage !== stageFilter) return false;
     return true;
   });
@@ -30,7 +33,7 @@ export const WorklistPage: React.FC = () => {
 
   const handleSync = () => {
     const time = new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' });
-    setStatusMessage(`${time} 已同步东软 4 级手术患者 ${perioperativePatients.length} 人，待处理队列已刷新。`);
+    setStatusMessage(`${time} 已同步东软 4 级手术患者 ${perioperativePatients.length} 人，术前评分、术中监测和术后风险数据已刷新。`);
   };
 
   const handleRiskRecalculate = () => {
@@ -158,7 +161,7 @@ export const WorklistPage: React.FC = () => {
         </div>
         <div className="divide-y divide-slate-100">
           {visiblePatients.map((patient) => (
-            <article key={patient.id} className="grid gap-4 px-6 py-5 transition-colors hover:bg-slate-50/70 lg:grid-cols-[1.15fr_1.45fr_0.7fr_0.8fr_auto] lg:items-center">
+            <article key={patient.id} className="grid gap-4 px-6 py-5 transition-colors hover:bg-slate-50/70 xl:grid-cols-[1.2fr_1.35fr_0.75fr_0.85fr_0.8fr_auto] xl:items-center">
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="text-lg font-semibold text-slate-950">{patient.name}</h3>
@@ -172,7 +175,8 @@ export const WorklistPage: React.FC = () => {
                     {patient.riskLevel}
                   </span>
                 </div>
-                <p className="mt-2 text-sm leading-6 text-slate-600">{patient.department} / {patient.inpatientNo}</p>
+                <p className="mt-2 text-sm leading-6 text-slate-600">{patient.gender} / {patient.age}岁 / {patient.inpatientNo}</p>
+                <p className="text-sm leading-6 text-slate-500">{patient.department} / {patient.bedNumber}</p>
               </div>
               <div>
                 <p className="text-sm font-semibold text-slate-800">{patient.surgeryName}</p>
@@ -183,14 +187,23 @@ export const WorklistPage: React.FC = () => {
                 <p className="risk-text-low mt-2 text-sm font-semibold">{patient.stage}</p>
               </div>
               <div>
-                <p className="text-xs font-semibold text-slate-500">报警</p>
-                <p className={`mt-2 text-sm font-semibold ${patient.alerts > 0 ? 'risk-text-high' : 'text-slate-500'}`}>{patient.alerts} 条</p>
+                <p className="text-xs font-semibold text-slate-500">数据来源</p>
+                <span className="state-chip-info mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold">{patient.dataSource}</span>
+              </div>
+              <div>
+                <p className="text-xs font-semibold text-slate-500">评分 / 报警</p>
+                <p className={`mt-2 text-sm font-semibold ${patient.preoperativeAssessment.score >= 80 ? 'risk-text-high' : 'risk-text-warning'}`}>
+                  术前 {patient.preoperativeAssessment.score} 分
+                </p>
+                <p className={`mt-1 text-sm font-semibold ${getAlertCount(patient) > 0 ? 'risk-text-high' : 'text-slate-500'}`}>
+                  报警 {getAlertCount(patient)} 条
+                </p>
               </div>
               <Link
                 to={`/case/${patient.id}`}
                 className="action-primary inline-flex h-11 items-center justify-center rounded-md px-4 text-sm font-semibold lg:justify-self-end"
               >
-                进入业务流
+                查看
               </Link>
             </article>
           ))}
